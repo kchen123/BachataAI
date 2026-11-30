@@ -19,6 +19,11 @@ memory/
 
 # Credentials / secrets
 cookies.txt
+core/adapters/db.json
+.env
+.env.*
+*.key
+*.pem
 
 # Temp
 *.tmp

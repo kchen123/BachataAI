@@ -1,7 +1,7 @@
 """Admin dashboard routes – admin only."""
 
 import json
-import requests as http_requests
+import requests
 from flask import Blueprint, render_template, jsonify, request
 from werkzeug.security import generate_password_hash
 from core.adapters.repository import get_repo
@@ -282,7 +282,7 @@ def save_config(key):
         try:
             blob = _gcs().bucket(BUCKET_NAME).blob("config/pose_config.json")
             blob.upload_from_string(json.dumps(data, indent=2), content_type="application/json")
-            http_requests.post(
+            requests.post(
                 f"{POSE_SERVICE_URL}/reload-config",
                 headers=pose_auth_headers(),
                 timeout=10,

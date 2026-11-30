@@ -2,7 +2,7 @@
 
 import os
 import uuid
-import requests as req_lib
+import requests
 import google.auth
 import google.auth.transport.requests
 from flask import Blueprint, render_template, request, jsonify, abort, session, redirect
@@ -167,7 +167,7 @@ def api_get_upload_url():
     auth_req = google.auth.transport.requests.Request()
     credentials.refresh(auth_req)
 
-    init_resp = req_lib.post(
+    init_resp = requests.post(
         f"https://storage.googleapis.com/upload/storage/v1/b/{BUCKET_NAME}/o?uploadType=resumable&name={filename}",
         headers={
             "Authorization": f"Bearer {credentials.token}",
