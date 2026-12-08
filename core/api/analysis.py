@@ -100,6 +100,7 @@ def _sync_db_if_done(video_id):
 @analysis_bp.route("/api/videos/<int:video_id>/detect", methods=["POST"])
 def api_detect_first_frame(video_id):
     """Quick detection of persons in the first frame — for labeling before analysis."""
+    _owned_video_or_404(video_id)
     repo = get_repo()
     video = VideosAdapter(repo).get(video_id)
     if not video:
@@ -124,6 +125,7 @@ def api_detect_first_frame(video_id):
 
 @analysis_bp.route("/api/videos/<int:video_id>/analyze", methods=["POST"])
 def api_run_analysis(video_id):
+    _owned_video_or_404(video_id)
     repo = get_repo()
     video = VideosAdapter(repo).get(video_id)
     if not video:
@@ -193,6 +195,7 @@ def api_run_analysis(video_id):
 
 @analysis_bp.route("/api/videos/<int:video_id>/analyze", methods=["DELETE"])
 def api_cancel_analysis(video_id):
+    _owned_video_or_404(video_id)
     # Write separate cancel flag file — GPU checks this every 200 frames
     try:
         blob = _gcs().bucket(BUCKET_NAME).blob(f"cancel/{video_id}")
@@ -214,6 +217,7 @@ def api_cancel_analysis(video_id):
 
 @analysis_bp.route("/api/videos/<int:video_id>/progress", methods=["GET"])
 def api_get_progress(video_id):
+    _owned_video_or_404(video_id)
     # GCS is the single source of truth for progress
     prog = _read_progress(video_id)
 
@@ -246,6 +250,7 @@ def api_get_progress(video_id):
 @analysis_bp.route("/api/videos/<int:video_id>/pose-data", methods=["GET"])
 def api_get_pose_data(video_id):
     """Stream pose data from GCS."""
+    _owned_video_or_404(video_id)
     # Sync DB first
     _sync_db_if_done(video_id)
 
@@ -282,6 +287,7 @@ def api_get_pose_data(video_id):
 
 @analysis_bp.route("/api/videos/<int:video_id>/role-labels", methods=["GET"])
 def api_get_role_labels(video_id):
+    _owned_video_or_404(video_id)
     repo = get_repo()
     video = VideosAdapter(repo).get(video_id)
     if not video:
