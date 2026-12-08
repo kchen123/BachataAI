@@ -2,15 +2,16 @@
 
 import json
 import requests
-from flask import Blueprint, render_template, jsonify, request
-from werkzeug.security import generate_password_hash
+from flask import Blueprint, render_template, jsonify, request, redirect, session
 from core.adapters.repository import get_repo
 from core.adapters.users import UsersAdapter
 from core.adapters.videos import VideosAdapter
 from core.adapters.analyses import AnalysesAdapter
 from core.adapters.tiers import TiersAdapter, UserTiersAdapter
 from core.adapters.storage import BUCKET_NAME, _get_client as _gcs
-from core.api._helpers import serialize, require_admin, pose_auth_headers, POSE_SERVICE_URL
+from core.api._helpers import serialize, require_admin, pose_auth_headers, POSE_SERVICE_URL, \
+    public_user, SENSITIVE_USER_FIELDS
+from core.api.media import media_view
 
 admin_bp = Blueprint("admin", __name__)
 
@@ -48,13 +49,14 @@ def control():
     }
 
     for u in users:
-        u.pop("password_hash", None)
+        for f in SENSITIVE_USER_FIELDS:
+            u.pop(f, None)
 
-    users_json = [serialize(u) for u in users]
+    users_json = [public_user(u) for u in users]
     tiers_json = [serialize(t) for t in tiers]
 
     # Videos with pose data for analysis tab
-    analyzed_videos = [serialize(v) for v in videos if v.get("has_pose")]
+    analyzed_videos = [serialize(media_view(v)) for v in videos if v.get("has_pose")]
 
     return render_template("control.html", users=users, users_json=users_json,
                            stats=stats, tiers=tiers, tiers_json=tiers_json,
@@ -75,7 +77,7 @@ def list_users():
         return jsonify({"error": "forbidden"}), 403
     repo = get_repo()
     users = UsersAdapter(repo).select()
-    return jsonify([serialize(u) for u in users])
+    return jsonify([public_user(u) for u in users])
 
 
 @admin_bp.route("/api/admin/users", methods=["POST"])
@@ -97,12 +99,12 @@ def create_user():
         password=password,
         display_name=data.get("display_name") or username,
         email=data.get("email"),
-        role=data.get("role", "user"),
+        role=data.get("role", "user") if data.get("role") in ("admin", "user") else "user",
     )
     # Tier assignment
     if data.get("tier_id"):
         UserTiersAdapter(repo).add(user_id=user["id"], tier_id=data["tier_id"])
-    return jsonify(serialize(user)), 201
+    return jsonify(public_user(user)), 201
 
 
 @admin_bp.route("/api/admin/users/<int:user_id>", methods=["PATCH"])
@@ -130,10 +132,7 @@ def update_user(user_id):
 
     # Password reset
     if data.get("password"):
-        users.update_profile(user_id, {
-            "password_hash": generate_password_hash(data["password"]),
-            "password_plain": data["password"],
-        })
+        users.set_password(user_id, data["password"])
 
     # Tier assignment
     if "tier_id" in data:
@@ -149,7 +148,7 @@ def update_user(user_id):
             ut_adapter.delete(existing["id"])
 
     updated = users.get(user_id)
-    return jsonify(serialize(updated))
+    return jsonify(public_user(updated))
 
 
 @admin_bp.route("/api/admin/users/<int:user_id>", methods=["DELETE"])

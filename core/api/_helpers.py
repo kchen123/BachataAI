@@ -17,6 +17,16 @@ def serialize(row: dict) -> dict:
             for k, v in row.items()}
 
 
+SENSITIVE_USER_FIELDS = ("password_hash", "password_plain")
+
+
+def public_user(row: dict | None) -> dict | None:
+    """Serialise a user row without any credential fields."""
+    if row is None:
+        return None
+    return serialize({k: v for k, v in row.items() if k not in SENSITIVE_USER_FIELDS})
+
+
 def uid() -> int:
     return session["user_id"]
 

@@ -96,4 +96,7 @@ def progress(job_id):
         return jsonify({"status": "pending", "percent": 0, "step": "Waiting..."})
 
     data = json.loads(blob.download_as_text())
+    if data.get("result_url"):
+        # Never hand out the permanent storage URL; use the authorised redirect.
+        data["result_url"] = f"/media/anime/{job_id}"
     return jsonify(data)

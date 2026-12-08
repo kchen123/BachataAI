@@ -1,18 +1,30 @@
-"""E2E tests for pose analysis flow.
+"""E2E tests for the pose analysis flow against a DEPLOYED, NON-PRODUCTION environment.
 
-Requires deployed services:
-- Flask app: https://bachataai-1001979371056.us-central1.run.app
-- GPU pose service: https://bachataai-pose-1001979371056.us-central1.run.app
+Opt-in only. These tests consume GPU time and delete/recreate analyses for one test video.
+Never point them at production. Set:
+
+    PASO_E2E_BASE_URL       e.g. a staging/dev deployment URL
+    PASO_E2E_USERNAME       a dedicated test account
+    PASO_E2E_PASSWORD
+    PASO_E2E_VIDEO_ID       id of a synthetic/test video owned by that account
 
 Run: pytest tests/test_analysis_e2e.py -v
 """
 
+import os
 import time
 import pytest
 import requests
 
-BASE_URL = "https://bachataai-1001979371056.us-central1.run.app"
-TEST_VIDEO_ID = 1  # "How to do double turn from cross position"
+BASE_URL = os.environ.get("PASO_E2E_BASE_URL", "")
+TEST_VIDEO_ID = int(os.environ.get("PASO_E2E_VIDEO_ID", "0") or 0)
+_USER = os.environ.get("PASO_E2E_USERNAME", "")
+_PASS = os.environ.get("PASO_E2E_PASSWORD", "")
+
+pytestmark = pytest.mark.skipif(
+    not (BASE_URL and TEST_VIDEO_ID and _USER and _PASS),
+    reason="E2E is opt-in: set PASO_E2E_BASE_URL, PASO_E2E_USERNAME, PASO_E2E_PASSWORD, PASO_E2E_VIDEO_ID",
+)
 # Use fast settings to minimize GPU cost
 FAST_SETTINGS = {"sample_every_n": 10, "resolution": 640}
 
@@ -21,7 +33,7 @@ FAST_SETTINGS = {"sample_every_n": 10, "resolution": 640}
 def session():
     """Logged-in session."""
     s = requests.Session()
-    resp = s.post(f"{BASE_URL}/login", data={"username": "admin", "password": "admin"}, allow_redirects=False)
+    resp = s.post(f"{BASE_URL}/login", data={"username": _USER, "password": _PASS}, allow_redirects=False)
     assert resp.status_code in (302, 200), f"Login failed: {resp.status_code}"
     return s
 

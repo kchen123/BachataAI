@@ -1,6 +1,9 @@
 """Flask application factory."""
 
+import os
 import sys
+import secrets
+from datetime import timedelta
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -12,6 +15,25 @@ from core.api.videos import videos_bp
 from core.api.analysis import analysis_bp
 from core.api.poc import poc_bp
 from core.api.admin import admin_bp
+from core.api.media import media_bp
+
+
+def _on_cloud_run() -> bool:
+    return bool(os.environ.get("K_SERVICE"))
+
+
+def _load_secret_key() -> str:
+    """Session signing key. Required in production (from Secret Manager via env).
+
+    Locally, falls back to a random per-process key (sessions reset on restart).
+    """
+    key = os.environ.get("SECRET_KEY")
+    if key:
+        return key
+    if _on_cloud_run():
+        raise RuntimeError("SECRET_KEY must be set in production (mount it from Secret Manager).")
+    print("WARNING: SECRET_KEY not set; using a random development key.")
+    return secrets.token_urlsafe(64)
 
 
 def _run_migrations():
@@ -28,7 +50,11 @@ def _run_migrations():
 
 
 def _seed_admin():
-    """Ensure default admin user and starter folders exist."""
+    """Bootstrap an admin only when explicitly requested, plus starter folders.
+
+    No default credentials: an admin is created only if none exists AND
+    PASO_BOOTSTRAP_ADMIN_PASSWORD is set (e.g. for a fresh local database).
+    """
     from core.adapters.repository import Repository
     from core.adapters.users import UsersAdapter
     from core.adapters.folders import FoldersAdapter
@@ -36,8 +62,11 @@ def _seed_admin():
         users = UsersAdapter(repo)
         user = users.get_by_username("admin")
         if not user:
-            user = users.create("admin", "admin", display_name="Admin", email="test@gmail.com", role="admin")
-            print("Seeded admin user.")
+            bootstrap_pw = os.environ.get("PASO_BOOTSTRAP_ADMIN_PASSWORD")
+            if not bootstrap_pw:
+                return
+            user = users.create("admin", bootstrap_pw, display_name="Admin", role="admin")
+            print("Bootstrapped admin user from PASO_BOOTSTRAP_ADMIN_PASSWORD.")
 
         fa = FoldersAdapter(repo)
         existing = fa.list_root(user["id"])
@@ -47,20 +76,28 @@ def _seed_admin():
             print("Seeded default folders.")
 
 
-def create_app():
+def create_app(init_db: bool = True):
     app = Flask(__name__, template_folder="templates", static_folder="static")
-    app.secret_key = "bachata-dev-key"
-    app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024 * 1024  # 2GB
+    app.secret_key = _load_secret_key()
+    app.config.update(
+        MAX_CONTENT_LENGTH=2 * 1024 * 1024 * 1024,  # 2GB
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=_on_cloud_run(),
+        PERMANENT_SESSION_LIFETIME=timedelta(days=14),
+    )
     CORS(app, resources={r"/api/*": {"origins": "*"}})
 
-    _run_migrations()
-    _seed_admin()
+    if init_db:
+        _run_migrations()
+        _seed_admin()
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(videos_bp)
     app.register_blueprint(analysis_bp)
     app.register_blueprint(poc_bp)
     app.register_blueprint(admin_bp)
+    app.register_blueprint(media_bp)
 
     @app.context_processor
     def inject_user_tier():

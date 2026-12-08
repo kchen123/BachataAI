@@ -13,7 +13,8 @@ from core.adapters.users import UsersAdapter
 from core.adapters.analyses import AnalysesAdapter
 from core.adapters.storage import BUCKET_NAME, _get_client as _gcs_client, generate_thumbnail
 from core.adapters.tiers import TiersAdapter
-from core.api._helpers import serialize, uid
+from core.api._helpers import serialize, uid, public_user
+from core.api.media import media_view
 
 ALLOWED_EXTS = {".mp4", ".mov", ".avi", ".webm", ".mkv"}
 CONTENT_TYPES = {
@@ -52,7 +53,7 @@ def index():
     folders = fa.list_root(user_id)
     videos = va.list_unfiled(user_id, limit=PAGE_SIZE + 1, body_focus=body_focus)
     has_more = len(videos) > PAGE_SIZE
-    videos = videos[:PAGE_SIZE]
+    videos = [media_view(v) for v in videos[:PAGE_SIZE]]
     user = _current_user(repo)
     return render_template("videos.html",
                            folder=None, breadcrumbs=[],
@@ -73,7 +74,7 @@ def folder_view(folder_id):
     folders = fa.list_children(user_id, folder_id)
     videos = va.list_by_folder(user_id, folder_id, limit=PAGE_SIZE + 1, body_focus=body_focus)
     has_more = len(videos) > PAGE_SIZE
-    videos = videos[:PAGE_SIZE]
+    videos = [media_view(v) for v in videos[:PAGE_SIZE]]
     breadcrumbs = fa.get_breadcrumbs(folder_id)
     user = _current_user(repo)
     return render_template("videos.html",
@@ -97,7 +98,7 @@ def api_list_videos():
         videos = va.list_unfiled(user_id, limit=PAGE_SIZE + 1, offset=offset, body_focus=body_focus)
     has_more = len(videos) > PAGE_SIZE
     videos = videos[:PAGE_SIZE]
-    return jsonify({"videos": [serialize(v) for v in videos], "has_more": has_more})
+    return jsonify({"videos": [serialize(media_view(v)) for v in videos], "has_more": has_more})
 
 
 # ── Folder CRUD API ────────────────────────────────────────────────────────────
@@ -261,7 +262,7 @@ def api_generate_thumbnail(video_id):
     thumb_url = generate_thumbnail(video["gcs_url"])
     if thumb_url:
         repo.update("bachata.videos", video_id, {"thumbnail_url": thumb_url})
-        return jsonify({"thumbnail_url": thumb_url})
+        return jsonify({"thumbnail_url": f"/media/thumb/{video_id}"})
     return jsonify({"error": "failed"}), 500
 
 
@@ -283,11 +284,12 @@ def api_get_app_config():
 def api_update_account():
     body = request.get_json()
     repo = get_repo()
-    allowed = {"username", "display_name", "email", "role"}
+    # Self-service may never change role (privilege escalation). Roles change only via admin API.
+    allowed = {"username", "display_name", "email"}
     data = {k: v for k, v in body.items() if k in allowed and v}
     if not data:
         return jsonify({"error": "bad request"}), 400
     user = UsersAdapter(repo).update_profile(uid(), data)
     if user:
         session["username"] = user["username"]
-    return jsonify(serialize(user)) if user else ("", 404)
+    return jsonify(public_user(user)) if user else ("", 404)

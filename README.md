@@ -93,7 +93,7 @@ make install
 dev.bat
 ```
 
-Default login: `admin` / `admin`
+There are no default credentials. On a fresh local database, set `PASO_BOOTSTRAP_ADMIN_PASSWORD` for the first start, or create/reset a user with `python -m scripts.set_password <username> [--create-admin]` (prompts; nothing is printed). Set `SECRET_KEY` to keep sessions across restarts (required on Cloud Run).
 
 ### Environment Variables
 
@@ -103,6 +103,9 @@ Default login: `admin` / `admin`
 | `CLOUD_SQL_CONNECTION_NAME` | Cloud SQL instance connection string |
 | `DB_NAME`, `DB_USER`, `DB_PASS` | Database credentials |
 | `MODEL_BUCKET`, `MODEL_BLOB` | GCS location of the YOLO model weights |
+| `SECRET_KEY` | Session signing key (required in production, from Secret Manager) |
+| `SIGNING_SERVICE_ACCOUNT` | Optional: service account used to sign short-lived media URLs |
+| `SIGNED_URL_TTL_SEC` | Optional: lifetime of signed media URLs (default 4 h) |
 
 ### Deploy to Cloud Run
 

@@ -22,7 +22,8 @@ from core.adapters.repository import get_repo
 from core.adapters.analyses import AnalysesAdapter
 from core.adapters.videos import VideosAdapter
 from core.adapters.storage import BUCKET_NAME, _get_client as _gcs
-from core.api._helpers import uid, pose_auth_headers, POSE_SERVICE_URL
+from core.api._helpers import uid, pose_auth_headers, POSE_SERVICE_URL, require_admin
+from core.api.media import media_view
 
 analysis_bp = Blueprint("analysis", __name__)
 
@@ -299,6 +300,8 @@ def api_get_role_labels(video_id):
 
 @analysis_bp.route("/api/admin/jobs", methods=["GET"])
 def api_list_jobs():
+    if require_admin() is not None:
+        return jsonify({"error": "forbidden"}), 403
     repo = get_repo()
     analyses = AnalysesAdapter(repo).select(order_by="id DESC")
     result = []
@@ -328,6 +331,8 @@ def api_list_jobs():
 
 @analysis_bp.route("/api/admin/jobs/<int:analysis_id>", methods=["DELETE"])
 def api_delete_job(analysis_id):
+    if require_admin() is not None:
+        return jsonify({"error": "forbidden"}), 403
     repo = get_repo()
     aa = AnalysesAdapter(repo)
     analysis = aa.get(analysis_id)
@@ -344,6 +349,8 @@ def api_delete_job(analysis_id):
 
 @analysis_bp.route("/api/admin/jobs/cleanup", methods=["POST"])
 def api_cleanup_jobs():
+    if require_admin() is not None:
+        return jsonify({"error": "forbidden"}), 403
     repo = get_repo()
     aa = AnalysesAdapter(repo)
     stuck = aa.select(status="running")
@@ -446,8 +453,9 @@ def api_find_similar(video_id):
         v = VideosAdapter(repo).get(m["video_id"])
         if v:
             m["title"] = v.get("title", "")
-            m["thumbnail_url"] = v.get("thumbnail_url", "")
-            m["gcs_url"] = v.get("gcs_url", "")
+            mv = media_view(v)
+            m["thumbnail_url"] = mv.get("thumbnail_url") or ""
+            m["gcs_url"] = mv.get("gcs_url") or ""
 
     return jsonify({"matches": matches}), 200
 
@@ -455,6 +463,8 @@ def api_find_similar(video_id):
 @analysis_bp.route("/api/admin/compute-all-features", methods=["POST"])
 def api_compute_all_features():
     """Backfill: compute features for all analyzed videos missing them."""
+    if require_admin() is not None:
+        return jsonify({"error": "forbidden"}), 403
     repo = get_repo()
     videos = VideosAdapter(repo).select(has_pose=True)
     computed = 0
