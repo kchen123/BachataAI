@@ -146,6 +146,14 @@ def test_unmeasured_quantity_is_refused(analysed):
     assert all(f["path"].startswith("dancers[") for f in a["grounding"]["facts"])  # anything else is measured
 
 
+@pytest.mark.parametrize("q", ["How much do I weigh?", "How tall am I?", "What's my body weight in kg?"])
+def test_body_measures_are_refused(analysed, q):
+    result, grid, timing = analysed
+    b = engine.build_bundle(result, grid, {"id": 7, "title": "practice"}, timing)
+    a = chat.offline_answer(q, b)
+    assert "can't measure body weight, height or age" in a["content"]
+
+
 def test_no_video_practice_uses_kb_only():
     a = chat.offline_answer("What should I practise?", None)
     assert not a["grounding"]["facts"] and "drill.metronome_basic" in a["grounding"]["kb"]

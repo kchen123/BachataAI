@@ -20,6 +20,7 @@ UNMEASURED = {
     "absolute distances": r"\b(cm|centimet|millimet|inches|inch|metres|meters|feet apart)\b",
     "balance as a number": r"\bbalance (score|percentage|%)\b",
     "heart rate or calories": r"\b(heart rate|calorie|bpm of my heart)\b",
+    "body weight, height or age": r"\b(how much do i weigh|my (body )?weight (in|is)|how tall|my height|how old|my age|kilos?|kg|pounds|lbs)\b",
 }
 
 SKILL_WORDS = {

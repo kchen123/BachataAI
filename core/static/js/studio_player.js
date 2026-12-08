@@ -307,7 +307,7 @@
       const r = await fetch('/api/videos/' + vid + '/musicality?compact=1');
       if (!r.ok || vid !== state.videoId) {
         if (r.status === 404 && vid === state.videoId && window.PasoAudio) {
-          $('spMusic').innerHTML = '<button class="sp-btn" id="spAnalyseSong" title="Find the beat and 1–8 count of this video's music">Analyse song</button>';
+          $('spMusic').innerHTML = '<button class="sp-btn" id="spAnalyseSong" title="Find the beat and 1–8 count of this video&rsquo;s music">Analyse song</button>';
           $('spAnalyseSong').onclick = analyseSong;
         }
         drawTimeline(); return;

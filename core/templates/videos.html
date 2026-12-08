@@ -1151,7 +1151,10 @@ async function checkVideoFile(file) {
   const bytes = new Uint8Array(buf);
   const str = String.fromCharCode(...bytes.slice(4, 12));
   const valid = ['ftyp', 'moov', 'mdat', 'free'].some(sig => str.startsWith(sig));
-  return valid;
+  // WebM/MKV (EBML header) and AVI (RIFF....AVI) are also accepted by the server
+  const ebml = bytes[0] === 0x1A && bytes[1] === 0x45 && bytes[2] === 0xDF && bytes[3] === 0xA3;
+  const avi = String.fromCharCode(...bytes.slice(0, 4)) === 'RIFF' && String.fromCharCode(...bytes.slice(8, 11)) === 'AVI';
+  return valid || ebml || avi;
 }
 
 async function uploadSingleFile(file, idx, onDone) {

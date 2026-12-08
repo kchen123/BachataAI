@@ -20,7 +20,7 @@
       onStatus && onStatus('Decoding audio…');
       buf = await ctx.decodeAudioData(arrayBuffer.slice(0));
     } catch (e) {
-      throw new Error('Could not decode the audio track (unsupported format or no sound).');
+      throw new Error('Could not decode the audio track (unsupported format or no sound). Tip: analyse the song as a music file (MP3, M4A or WAV) instead.');
     } finally {
       if (ctx.close) ctx.close();
     }
