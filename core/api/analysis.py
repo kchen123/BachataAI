@@ -23,7 +23,7 @@ from core.adapters.analyses import AnalysesAdapter
 from core.adapters.videos import VideosAdapter
 from core.adapters.storage import BUCKET_NAME, _get_client as _gcs
 from core.api._helpers import uid, pose_auth_headers, POSE_SERVICE_URL, require_admin
-from core.api.media import media_view
+from core.api.media import media_view, _owned_video_or_404
 
 analysis_bp = Blueprint("analysis", __name__)
 
@@ -376,9 +376,7 @@ def api_cleanup_jobs():
 def api_compute_features(video_id):
     """Compute pose feature vectors for move matching."""
     repo = get_repo()
-    video = VideosAdapter(repo).get(video_id)
-    if not video:
-        return jsonify({"error": "video not found"}), 404
+    video = _owned_video_or_404(video_id)
     if not video.get("has_pose"):
         return jsonify({"error": "no pose data — run analysis first"}), 400
 
@@ -407,11 +405,13 @@ def api_compute_features(video_id):
 
 @analysis_bp.route("/api/videos/<int:video_id>/find-similar", methods=["POST"])
 def api_find_similar(video_id):
-    """Find similar move segments across other videos."""
+    """Find similar move segments across other videos.
+
+    Users search only their own library; admins (Control page) search all videos.
+    """
     repo = get_repo()
-    video = VideosAdapter(repo).get(video_id)
-    if not video:
-        return jsonify({"error": "video not found"}), 404
+    video = _owned_video_or_404(video_id)
+    is_admin = require_admin() is None
 
     body = request.get_json(silent=True) or {}
     start_sec = body.get("start_sec")
@@ -431,7 +431,8 @@ def api_find_similar(video_id):
         return jsonify({"error": "no features — compute features first"}), 400
 
     # Find candidate videos (all with features, excluding query video)
-    all_videos = VideosAdapter(repo).select(has_features=True)
+    scope = {} if is_admin else {"user_id": uid()}
+    all_videos = VideosAdapter(repo).select(has_features=True, **scope)
     candidate_ids = [v["id"] for v in all_videos if v["id"] != video_id]
 
     if not candidate_ids:
