@@ -1,0 +1,438 @@
+{% extends "base.html" %}
+{% block title %}Arena{% endblock %}
+
+{% block content %}
+<div class="control-wrapper">
+  <div class="control-tabs">
+    <button class="control-tab active" onclick="Arena.tab('practice', this)">Jack &amp; Jill practice</button>
+    <button class="control-tab" onclick="Arena.tab('comp', this)">Competition prep</button>
+    <button class="control-tab" onclick="Arena.tab('about', this)">How scoring works</button>
+  </div>
+
+  <!-- ── J&J practice ───────────────────────────────────────── -->
+  <div class="control-panel active" id="panel-practice">
+    <div class="px-page">
+      <p class="px-intro">Practise like a Jack &amp; Jill: PASO draws a song you don't choose, a role, a spotlight challenge and a time limit.
+        Dance, film it, upload it in Studio, link it here and get a judge-style <b>practice estimate</b>. Not official judging.</p>
+
+      <div class="px-grid px-grid-2">
+        <div class="admin-section">
+          <div class="admin-section-header"><h3>Sessions</h3><span class="px-muted" id="sesStatus"></span></div>
+          <div class="px-body">
+            <div class="px-row">
+              <input id="newTitle" class="px-input" placeholder="Session title (optional)" maxlength="120">
+              <select id="newRole" class="px-input"><option value="either">Role: draw it</option><option value="lead">Lead</option><option value="follow">Follow</option></select>
+              <select id="newMode" class="px-input"><option value="auto">Music: my songs, else rhythm</option><option value="songs">My analysed songs</option><option value="rhythm">PASO rhythm</option></select>
+              <button class="btn btn-sm btn-accent" onclick="Arena.newSession('jnj_practice')">New session</button>
+            </div>
+            <div id="sesList" style="margin-top:10px"></div>
+          </div>
+        </div>
+
+        <div class="admin-section">
+          <div class="admin-section-header"><h3 id="curTitle">No session selected</h3>
+            <span class="px-spacer"></span>
+            <button class="btn btn-sm btn-accent px-hidden" id="drawBtn" onclick="Arena.draw()">Draw next round</button>
+          </div>
+          <div class="px-body" id="roundsBox"><div class="px-empty">Create or pick a session, then draw a round.</div></div>
+        </div>
+      </div>
+
+      <!-- current round -->
+      <div class="admin-section px-hidden" id="runBox">
+        <div class="admin-section-header"><h3 id="runTitle">Round</h3><span class="px-pill accent" id="runStage"></span></div>
+        <div class="px-body">
+          <div class="px-grid px-grid-2">
+            <div>
+              <dl class="px-kv" id="runKv"></dl>
+              <div class="testing-dark" style="margin-top:10px;text-align:center;padding:18px">
+                <div style="font-family:var(--mono);font-size:56px;font-weight:700" id="bigCount">–</div>
+                <div class="px-muted" id="bigInfo">Press Start: a 5-second countdown, then the music.</div>
+                <div style="font-family:var(--mono);font-size:20px;margin-top:6px" id="clock">0:00</div>
+              </div>
+              <div class="px-row" style="margin-top:8px">
+                <button class="btn btn-sm btn-accent" id="startBtn" onclick="Arena.start()">Start</button>
+                <button class="btn btn-sm" onclick="Arena.stop()">Stop</button>
+                <span class="px-muted px-small" id="playNote"></span>
+              </div>
+              <video id="songVideo" class="px-hidden" preload="none" playsinline></video>
+            </div>
+            <div>
+              <h4 class="px-h4">After dancing</h4>
+              <div class="px-form">
+                <label class="admin-field"><span>Video of this round (upload it in <a href="/studio">Studio</a>, then refresh)</span>
+                  <select id="runVideo" class="px-input"><option value="">Choose a video…</option></select></label>
+                <div id="selfSliders"></div>
+                <label class="px-small"><input type="checkbox" id="chDone"> I completed the spotlight challenge</label>
+                <textarea id="runNotes" class="px-textarea" rows="2" maxlength="4000" placeholder="Notes: what felt good, what to fix"></textarea>
+                <div class="px-row">
+                  <button class="btn btn-sm" onclick="Arena.saveRun()">Save</button>
+                  <button class="btn btn-sm btn-accent" onclick="Arena.score()">Save and score</button>
+                  <span class="px-muted px-small" id="scoreStatus"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div id="rubricBox" style="margin-top:12px"></div>
+        </div>
+      </div>
+
+      <!-- consistency -->
+      <div class="admin-section px-hidden" id="sumBox">
+        <div class="admin-section-header"><h3>Consistency across rounds</h3><span class="px-pill" id="sumN"></span></div>
+        <div class="px-body">
+          <canvas class="px-chart" id="sumChart"></canvas>
+          <div id="sumTable" style="margin-top:8px"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Competition prep ───────────────────────────────────── -->
+  <div class="control-panel" id="panel-comp">
+    <div class="px-page">
+      <p class="px-intro">Add a competition and PASO builds a week-by-week plan to the date: themes from your weakest measured skills
+        (from your most recent analysed video), drills from the PASO library and scheduled mock J&amp;J rounds.</p>
+      <div class="admin-section">
+        <div class="admin-section-header"><h3>Add a competition</h3><span class="px-muted" id="compStatus"></span></div>
+        <div class="px-body">
+          <div class="px-row">
+            <input id="compName" class="px-input" placeholder="Competition name" maxlength="160">
+            <input id="compDate" class="px-input" type="date">
+            <select id="compLevel" class="px-input"><option value="beginner">Beginner</option><option value="improver">Improver</option><option value="intermediate" selected>Intermediate</option><option value="advanced">Advanced</option></select>
+            <select id="compRole" class="px-input"><option value="lead">Lead</option><option value="follow">Follow</option><option value="either">Either</option></select>
+            <button class="btn btn-sm btn-accent" onclick="Arena.newSession('competition')">Create plan</button>
+          </div>
+        </div>
+      </div>
+      <div class="px-grid px-grid-2">
+        <div class="admin-section">
+          <div class="admin-section-header"><h3>Competitions</h3></div>
+          <div class="px-body" id="compList"></div>
+        </div>
+        <div class="admin-section">
+          <div class="admin-section-header"><h3 id="planTitle">Plan</h3><span class="px-pill accent" id="planCountdown"></span></div>
+          <div class="px-body" id="planBox"><div class="px-empty">Pick a competition.</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── About ──────────────────────────────────────────────── -->
+  <div class="control-panel" id="panel-about">
+    <div class="px-page">
+      <div class="admin-section">
+        <div class="admin-section-header"><h3>Practice rubric (estimate)</h3></div>
+        <div class="px-body px-small">
+          <p>Each criterion is scored 0–10 and labelled <b>measured</b> (from the video's pose analysis and, when the song is analysed in Musicality, the beat grid),
+            <b>self</b> (your slider) or <b>mixed</b>. The total is a weighted mean of the criteria that have a score, scaled to 0–100.</p>
+          <table class="app-table">
+            <thead><tr><th>Criterion</th><th>Weight</th><th>How it is scored</th></tr></thead>
+            <tbody>
+              <tr><td>Timing</td><td>25%</td><td>10 × (70% share of steps within ±70 ms of the beat + 30% × (1 − spread / 120 ms)). Without a beat grid: step regularity only.</td></tr>
+              <tr><td>Musicality</td><td>25%</td><td>Musicality score / 10 (on-beat 55%, consistency 25%, breaks marked 12%, taps on 4/8 8%). Needs the song analysed; otherwise your self-assessment.</td></tr>
+              <tr><td>Technique</td><td>20%</td><td>Mean of the posture, smoothness, footwork and body-movement indicators / 10.</td></tr>
+              <tr><td>Connection</td><td>15%</td><td>Partnering indicator / 10 (movement sync between partners). Needs both dancers in frame; otherwise your self-assessment.</td></tr>
+              <tr><td>Variety &amp; showmanship</td><td>15%</td><td>70% measured variety (movement kinds, turns) + 30% your showmanship slider.</td></tr>
+            </tbody>
+          </table>
+          <p>Confidence is <b>high</b> when at least four criteria are measured, the beat grid is used and the pose data has no quality flags; <b>medium</b> with two or more measured; otherwise <b>low</b>.
+            Challenge checks use detected events (turns, pauses, steps inside the mambo, breaks marked) where possible; the rest are ticked by you.</p>
+          <p><span class="px-estimate">estimate</span> These are practice estimates from 2D video. Real J&amp;J judges score live, in context, and differently from event to event.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/paso_audio.js') }}"></script>
+<script>
+const Arena = (() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const mmss = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const CRIT = [['timing', 'Timing'], ['musicality', 'Musicality'], ['technique', 'Technique'], ['connection', 'Connection'], ['variety', 'Showmanship']];
+  const SRC = {measured: 'green', mixed: 'blue', partial: 'amber', self: 'amber', missing: 'red'};
+  const CH = {passed: ['green', 'Challenge passed'], missed: ['red', 'Challenge missed'], self_check: ['amber', 'Tick it yourself'], not_measurable: ['', 'Not measurable']};
+  let sessions = [], cur = null, run = null, lib = [], met = null, timer = null, raf = null, grid = null, t0 = 0, compCur = null;
+
+  async function api(url, opts) {
+    const o = Object.assign({headers: {'Content-Type': 'application/json'}}, opts || {});
+    if (o.body && typeof o.body !== 'string') o.body = JSON.stringify(o.body);
+    const r = await fetch(url, o);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    return j;
+  }
+
+  function tab(name, btn) {
+    document.querySelectorAll('.control-tab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.control-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active'); $('panel-' + name).classList.add('active');
+  }
+
+  async function loadSessions() {
+    sessions = (await api('/api/arena/sessions')).sessions;
+    const jnj = sessions.filter(s => s.kind === 'jnj_practice'), comps = sessions.filter(s => s.kind === 'competition');
+    $('sesList').innerHTML = jnj.length ? jnj.map(s => `<div class="px-card px-clickable ${cur && cur.id === s.id ? 'selected' : ''}" onclick="Arena.open(${s.id})">
+        <b>${esc(s.title)}</b> <span class="px-muted px-small">${s.runs} round(s), ${s.scored_runs} scored · ${esc(s.role || 'either')} · ${esc((s.settings || {}).mode || 'auto')}</span></div>`).join('')
+      : '<div class="px-empty">No sessions yet.</div>';
+    $('compList').innerHTML = comps.length ? comps.map(s => `<div class="px-card px-clickable ${compCur === s.id ? 'selected' : ''}" onclick="Arena.openPlan(${s.id})">
+        <b>${esc(s.competition_name || s.title)}</b> <span class="px-muted px-small">${esc(s.competition_date || '')} · ${esc(s.level || '')} · ${esc(s.role || '')}</span>
+        <button class="btn btn-sm btn-danger" style="float:right" onclick="event.stopPropagation();Arena.remove(${s.id})">Delete</button></div>`).join('')
+      : '<div class="px-empty">No competitions yet.</div>';
+  }
+
+  async function loadLibrary() {
+    try { lib = (await api('/api/studio/library')).videos || []; } catch (e) { lib = []; }
+    $('runVideo').innerHTML = '<option value="">Choose a video…</option>' + lib.map(v =>
+      `<option value="${v.id}">${esc(v.title || ('Video ' + v.id))}${v.has_pose ? '' : ' (not analysed yet)'}</option>`).join('');
+  }
+
+  async function newSession(kind) {
+    const body = {kind};
+    if (kind === 'competition') {
+      Object.assign(body, {competition_name: $('compName').value, title: $('compName').value || 'Competition prep',
+        competition_date: $('compDate').value, level: $('compLevel').value, role: $('compRole').value});
+      $('compStatus').textContent = 'Building plan…';
+    } else {
+      Object.assign(body, {title: $('newTitle').value, role: $('newRole').value, settings: {mode: $('newMode').value}});
+    }
+    try {
+      const s = await api('/api/arena/sessions', {method: 'POST', body});
+      $('compStatus').textContent = '';
+      await loadSessions();
+      if (kind === 'competition') openPlan(s.id); else open(s.id);
+    } catch (e) { (kind === 'competition' ? $('compStatus') : $('sesStatus')).textContent = e.message; }
+  }
+
+  async function remove(id) {
+    if (!confirm('Delete this session and all its rounds?')) return;
+    await api('/api/arena/sessions/' + id, {method: 'DELETE'});
+    if (cur && cur.id === id) { cur = null; run = null; $('runBox').classList.add('px-hidden'); $('sumBox').classList.add('px-hidden'); }
+    if (compCur === id) { compCur = null; $('planBox').innerHTML = '<div class="px-empty">Pick a competition.</div>'; }
+    loadSessions();
+  }
+
+  async function open(id, runId) {
+    cur = await api('/api/arena/sessions/' + id);
+    $('curTitle').textContent = cur.title; $('drawBtn').classList.remove('px-hidden');
+    const runs = cur.runs || [];
+    $('roundsBox').innerHTML = (runs.length ? `<table class="app-table"><thead><tr><th>#</th><th>Music</th><th>Challenge</th><th>Role</th><th>Score</th></tr></thead><tbody>` +
+      runs.map(r => `<tr class="px-clickable" onclick="Arena.pick(${r.id})"><td>${r.round_no}</td><td>${esc((r.song || {}).title)}</td>
+        <td>${esc((r.challenge || {}).text)}</td><td>${esc((r.challenge || {}).role)}</td>
+        <td>${r.total_score != null ? '<b>' + r.total_score + '</b>' : '<span class="px-muted">–</span>'}</td></tr>`).join('') + '</tbody></table>'
+      : '<div class="px-empty">No rounds yet: draw one.</div>') +
+      `<div class="px-row" style="margin-top:8px"><span class="px-spacer"></span><button class="btn btn-sm btn-danger" onclick="Arena.remove(${cur.id})">Delete session</button></div>`;
+    loadSessions();
+    const target = runId ? runs.find(r => r.id === runId) : runs[runs.length - 1];
+    if (target) pick(target.id); else $('runBox').classList.add('px-hidden');
+    summary();
+  }
+
+  async function draw() {
+    if (!cur) return;
+    try { const r = await api(`/api/arena/sessions/${cur.id}/rounds`, {method: 'POST', body: {}}); await open(cur.id, r.id); }
+    catch (e) { $('sesStatus').textContent = e.message; }
+  }
+
+  function sliders(selfs) {
+    $('selfSliders').innerHTML = CRIT.map(([k, l]) => `<label class="admin-field"><span>${l} (self) <b id="sv-${k}">${selfs[k] != null ? selfs[k] : '–'}</b></span>
+      <input type="range" min="0" max="10" step="0.5" value="${selfs[k] != null ? selfs[k] : 5}" data-k="${k}" data-set="${selfs[k] != null ? 1 : 0}"
+      oninput="this.dataset.set=1;document.getElementById('sv-${k}').textContent=this.value"></label>`).join('');
+  }
+
+  function pick(id) {
+    stop();
+    run = (cur.runs || []).find(r => r.id === id);
+    if (!run) return;
+    const s = run.song || {}, c = run.challenge || {};
+    $('runBox').classList.remove('px-hidden');
+    $('runTitle').textContent = 'Round ' + run.round_no;
+    $('runStage').textContent = (c.stage || 'prelim') + ' · ' + mmss(c.time_limit_sec || 90);
+    $('runKv').innerHTML = `<dt>Music</dt><dd><b>${esc(s.title)}</b>${s.bpm ? ' · ' + Math.round(s.bpm) + ' BPM' : ''}</dd>
+      <dt>Role</dt><dd>${esc(c.role)}</dd>
+      <dt>Spotlight challenge</dt><dd><b>${esc(c.text)}</b></dd>
+      <dt>Time limit</dt><dd>${mmss(c.time_limit_sec || 90)}</dd>
+      ${s.note ? `<dt>Note</dt><dd>${esc(s.note)}</dd>` : ''}`;
+    $('playNote').textContent = s.type === 'rhythm' ? 'Procedural PASO rhythm, with surprise breaks.' :
+      (s.playable ? 'Plays the soundtrack of the video this song was analysed from.' : 'Play this song yourself, then press Start to run the clock.');
+    $('bigCount').textContent = '–'; $('clock').textContent = '0:00'; $('bigInfo').textContent = 'Press Start: a 5-second countdown, then the music.';
+    $('runVideo').value = run.video_id || '';
+    sliders(run.self_scores || {});
+    $('chDone').checked = !!(run.self_scores || {}).challenge_done;
+    $('runNotes').value = run.notes || '';
+    $('scoreStatus').textContent = '';
+    renderRubric(run.rubric);
+  }
+
+  async function start() {
+    if (!run) return;
+    stop();
+    const s = run.song || {}, limit = (run.challenge || {}).time_limit_sec || 90;
+    grid = null;
+    if (s.type === 'song' && s.analysis_id) { try { const g = await api('/api/musicality/' + s.analysis_id); grid = g.result || null; } catch (e) { grid = null; } }
+    let n = 5;
+    $('bigInfo').textContent = 'Get ready…'; $('bigCount').textContent = n;
+    timer = setInterval(() => {
+      n--;
+      if (n > 0) { $('bigCount').textContent = n; return; }
+      clearInterval(timer); timer = null; play(s, limit);
+    }, 1000);
+  }
+
+  function play(s, limit) {
+    t0 = performance.now();
+    $('bigInfo').textContent = 'Dance!';
+    if (s.type === 'rhythm') {
+      met = new PasoAudio.Metronome();
+      met.onBeat = ({count, silent}) => { $('bigCount').textContent = silent ? 'break' : count; };
+      met.start({bpm: s.bpm, mode: 'rhythm', breaks: s.breaks || [], beats: Math.ceil(limit * s.bpm / 60)});
+    } else if (s.playable && s.video_id) {
+      const v = $('songVideo');
+      v.src = '/media/video/' + s.video_id; v.currentTime = 0;
+      v.play().catch(() => { $('playNote').textContent = 'The browser blocked playback: play the song yourself.'; });
+    }
+    const tick = () => {
+      const el = (performance.now() - t0) / 1000;
+      $('clock').textContent = mmss(el) + ' / ' + mmss(limit);
+      if (s.type === 'song' && grid && grid.beats) {
+        const v = $('songVideo'), t = s.playable ? v.currentTime : el;
+        let i = -1; for (let k = 0; k < grid.beats.length && grid.beats[k] <= t; k++) i = k;
+        $('bigCount').textContent = i >= 0 && grid.counts ? grid.counts[i] : '–';
+      } else if (s.type === 'song') { $('bigCount').textContent = '♪'; }
+      if (el >= limit) { stop(); $('bigInfo').textContent = 'Time! Upload your video in Studio, then link it here.'; return; }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  function stop() {
+    if (timer) { clearInterval(timer); timer = null; }
+    if (raf) { cancelAnimationFrame(raf); raf = null; }
+    if (met) { met.stop(); met = null; }
+    const v = $('songVideo'); if (v && !v.paused) v.pause();
+  }
+
+  function selfScores() {
+    const out = {};
+    document.querySelectorAll('#selfSliders input[type=range]').forEach(i => { if (i.dataset.set === '1') out[i.dataset.k] = parseFloat(i.value); });
+    out.challenge_done = $('chDone').checked;
+    return out;
+  }
+
+  async function saveRun() {
+    if (!run) return false;
+    try {
+      run = await api('/api/arena/runs/' + run.id, {method: 'PATCH', body: {video_id: $('runVideo').value || null, self_scores: selfScores(), notes: $('runNotes').value}});
+      $('scoreStatus').textContent = 'Saved.';
+      return true;
+    } catch (e) { $('scoreStatus').textContent = e.message; return false; }
+  }
+
+  async function score() {
+    if (!(await saveRun())) return;
+    $('scoreStatus').textContent = 'Scoring…';
+    try {
+      const r = await api(`/api/arena/runs/${run.id}/score`, {method: 'POST', body: {}});
+      $('scoreStatus').textContent = 'Scored.';
+      await open(cur.id, r.id);
+    } catch (e) { $('scoreStatus').textContent = e.message; }
+  }
+
+  function renderRubric(rb) {
+    if (!rb) { $('rubricBox').innerHTML = ''; return; }
+    const ch = CH[(rb.challenge || {}).status] || ['', ''];
+    $('rubricBox').innerHTML = `<div class="px-stats">
+        <div class="admin-stat-card"><div class="admin-stat-value">${rb.total != null ? rb.total : '–'}</div><div class="admin-stat-label">Practice total /100</div></div>
+        <div class="admin-stat-card"><div class="admin-stat-value">${esc(rb.confidence)}</div><div class="admin-stat-label">Confidence</div></div>
+        <div class="admin-stat-card"><div class="admin-stat-value">${rb.measured_criteria}/5</div><div class="admin-stat-label">Measured criteria</div></div>
+      </div>
+      <table class="app-table" style="margin-top:8px"><thead><tr><th>Criterion</th><th>Score /10</th><th>Source</th><th>Formula</th></tr></thead><tbody>` +
+      CRIT.map(([k]) => { const c = rb.criteria[k] || {}; return `<tr><td>${esc(c.label)}</td>
+        <td><b>${c.score != null ? c.score : '–'}</b><div class="px-bar"><span style="width:${(c.score || 0) * 10}%"></span></div></td>
+        <td><span class="px-pill ${SRC[c.source] || ''}">${esc(c.source)}</span></td><td class="px-small px-muted">${esc(c.formula)}</td></tr>`; }).join('') +
+      `</tbody></table>
+      <p><span class="px-pill ${ch[0]}">${ch[1]}</span> <span class="px-small">${esc((rb.challenge || {}).evidence)}</span></p>
+      ${(rb.quality_flags || []).length ? `<p class="px-small px-muted">Data quality: ${esc(rb.quality_flags.join(', '))}</p>` : ''}
+      <p class="px-small px-muted"><span class="px-estimate">estimate</span> ${esc(rb.note)}</p>`;
+  }
+
+  async function summary() {
+    if (!cur) return;
+    const s = await api(`/api/arena/sessions/${cur.id}/summary`);
+    if (!s.runs) { $('sumBox').classList.add('px-hidden'); return; }
+    $('sumBox').classList.remove('px-hidden');
+    $('sumN').textContent = s.runs + ' scored round(s)';
+    $('sumTable').innerHTML = `<table class="app-table"><thead><tr><th>Criterion</th><th>Mean /10</th><th>Spread (sd)</th><th>Rounds</th></tr></thead><tbody>` +
+      CRIT.map(([k]) => { const c = s.criteria[k]; return `<tr><td>${esc(c.label)}${k === s.most_consistent ? ' <span class="px-pill green">steadiest</span>' : ''}${k === s.least_consistent && s.least_consistent !== s.most_consistent ? ' <span class="px-pill amber">most variable</span>' : ''}</td>
+        <td>${c.mean != null ? c.mean : '–'}</td><td>${c.sd != null ? c.sd : '–'}</td><td>${c.n}</td></tr>`; }).join('') +
+      `<tr><td><b>Total /100</b></td><td><b>${s.total.mean != null ? s.total.mean : '–'}</b></td><td>${s.total.sd != null ? s.total.sd : '–'}</td><td>${s.runs}</td></tr></tbody></table>
+      <p class="px-small px-muted"><span class="px-estimate">estimate</span> ${esc(s.note)}</p>`;
+    chart($('sumChart'), s.total.series, s.round_nos);
+  }
+
+  function chart(cv, ys, xs) {
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    cv.width = w * dpr; cv.height = h * dpr;
+    const g = cv.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
+    const css = getComputedStyle(document.body), fg = css.getPropertyValue('--text-muted').trim() || '#888', acc = css.getPropertyValue('--accent').trim() || '#ff8800';
+    const L = 34, R = 10, T = 10, B = 22, px = i => L + (ys.length < 2 ? (w - L - R) / 2 : i * (w - L - R) / (ys.length - 1)), py = v => T + (1 - v / 100) * (h - T - B);
+    g.strokeStyle = fg; g.globalAlpha = 0.25; g.lineWidth = 1; g.font = '11px sans-serif'; g.fillStyle = fg;
+    [0, 50, 100].forEach(v => { g.beginPath(); g.moveTo(L, py(v)); g.lineTo(w - R, py(v)); g.stroke(); });
+    g.globalAlpha = 1; [0, 50, 100].forEach(v => g.fillText(v, 6, py(v) + 4));
+    ys.forEach((v, i) => g.fillText('R' + xs[i], px(i) - 8, h - 6));
+    g.strokeStyle = acc; g.fillStyle = acc; g.lineWidth = 2; g.beginPath();
+    ys.forEach((v, i) => i ? g.lineTo(px(i), py(v)) : g.moveTo(px(i), py(v))); g.stroke();
+    ys.forEach((v, i) => { g.beginPath(); g.arc(px(i), py(v), 3.5, 0, 7); g.fill(); });
+  }
+
+  async function openPlan(id) {
+    compCur = id;
+    loadSessions();
+    $('planBox').innerHTML = '<div class="px-muted">Loading…</div>';
+    try {
+      const p = await api(`/api/arena/sessions/${id}/plan`);
+      $('planTitle').textContent = p.competition_name || 'Plan';
+      if (p.error) { $('planCountdown').textContent = ''; $('planBox').innerHTML = `<div class="px-empty">${esc(p.error)}</div>`; return; }
+      $('planCountdown').textContent = p.days_left === 0 ? 'Today!' : p.days_left + ' day(s) to go';
+      $('planBox').innerHTML = `<p class="px-small">Focus: ${p.focus_skills.map(s => `<span class="px-chip">${esc(s.replace('_', ' '))}</span>`).join(' ')}
+          <button class="btn btn-sm" onclick="Arena.refocus(${id})">Refresh from my latest video</button></p>
+        <div class="px-bar green"><span style="width:${Math.round(p.progress * 100)}%"></span></div>
+        <p class="px-small px-muted">${Math.round(p.progress * 100)}% of weeks done</p>` +
+        p.weeks.map(w => `<div class="px-card">
+          <label style="float:right" class="px-small"><input type="checkbox" ${w.done ? 'checked' : ''} onchange="Arena.markWeek(${id}, ${w.index}, this.checked)"> done</label>
+          <b>Week ${w.index + 1}</b> <span class="px-muted px-small">${esc(w.start)} → ${esc(w.end)}</span><div>${esc(w.title)}</div>
+          <div class="px-small">${w.drills.map(d => `<span title="${esc(d.summary)}"><b>${esc(d.title)}</b></span>`).join(' · ') || '<span class="px-muted">No drill found</span>'}</div>
+          <div class="px-small px-muted">${esc(w.goal)} · about ${w.practice_minutes} min practice</div>
+          <button class="btn btn-sm" style="margin-top:4px" onclick="Arena.mock(${id})">Mock J&amp;J round</button></div>`).join('') +
+        `<p class="px-small px-muted"><span class="px-estimate">estimate</span> ${esc(p.note)}</p>`;
+      window._arenaPlanDone = p.weeks.filter(w => w.done).map(w => w.index);
+    } catch (e) { $('planBox').innerHTML = `<div class="px-empty">${esc(e.message)}</div>`; }
+  }
+
+  async function markWeek(id, idx, on) {
+    const done = new Set(window._arenaPlanDone || []); on ? done.add(idx) : done.delete(idx);
+    await api('/api/arena/sessions/' + id, {method: 'PATCH', body: {plan_done: [...done]}});
+    openPlan(id);
+  }
+
+  async function refocus(id) {
+    $('planBox').innerHTML = '<div class="px-muted">Reading your latest analysis…</div>';
+    await api('/api/arena/sessions/' + id, {method: 'PATCH', body: {refresh_focus: true}});
+    openPlan(id);
+  }
+
+  async function mock(id) {
+    document.querySelectorAll('.control-tab')[0].click();
+    await open(id);
+    await draw();
+  }
+
+  loadSessions(); loadLibrary();
+  return {tab, newSession, remove, open, draw, pick, start, stop, saveRun, score, openPlan, markWeek, refocus, mock};
+})();
+</script>
+{% endblock %}

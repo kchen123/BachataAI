@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}PASO Pulse{% endblock %}
+
+{% block content %}
+<div class="control-wrapper">
+  <div class="control-tabs">
+    <button class="control-tab active" onclick="Pulse.tab('feed', this)">Feed</button>
+    <button class="control-tab" onclick="Pulse.tab('events', this)">Upcoming events</button>
+    <button class="control-tab" onclick="Pulse.tab('saved', this)">Saved</button>
+    <button class="control-tab" onclick="Pulse.tab('scene', this)">Your scene</button>
+    {% if is_admin %}<button class="control-tab" onclick="Pulse.tab('admin', this)">Manage feed</button>{% endif %}
+  </div>
+
+  <!-- ── Feed / Events / Saved share one list ─────────────── -->
+  <div class="control-panel active" id="panel-feed">
+    <div class="px-page">
+      <p class="px-intro" id="intro">What's happening in bachata: events, songs, artists, performances and news, curated by the PASO team as links with our own short summaries.</p>
+      <div class="px-row">
+        <input type="search" id="q" class="px-input" placeholder="Search…" style="flex:1" oninput="Pulse.debounced()">
+      </div>
+      <div class="px-chips" id="kinds">
+        <span class="px-chip active" data-kind="" onclick="Pulse.kind(this)">All</span>
+        {% for k in kinds %}<span class="px-chip" data-kind="{{ k }}" onclick="Pulse.kind(this)">{{ k|capitalize }}{{ 's' if k not in ('news',) else '' }}</span>{% endfor %}
+      </div>
+      <div class="px-chips" id="tags"></div>
+      <div class="admin-section" id="digestBox">
+        <div class="admin-section-header"><h3>This week</h3>
+          <button class="btn btn-sm" onclick="Pulse.digest(true)" title="Rewrites the digest with the AI model if one is configured; otherwise keeps this text">Polish</button></div>
+        <div class="px-body" id="digest" style="white-space:pre-line"><span class="px-muted">Loading…</span></div>
+      </div>
+      <div class="px-grid" id="list"></div>
+    </div>
+  </div>
+
+  <div class="control-panel" id="panel-scene">
+    <div class="px-page">
+      <p class="px-intro">Your scene, from the songs you analysed on the <a href="/musicality">Musicality</a> page.</p>
+      <div class="px-stats" id="sceneTiles"></div>
+      <div class="px-grid-2">
+        <div class="admin-section"><div class="admin-section-header"><h3>Tempo</h3></div><div class="px-body" id="sceneTempo"></div></div>
+        <div class="admin-section"><div class="admin-section-header"><h3>Song structure</h3></div><div class="px-body" id="sceneSections"></div></div>
+      </div>
+      <p class="px-muted" id="sceneBasis"></p>
+    </div>
+  </div>
+
+  {% if is_admin %}
+  <div class="control-panel" id="panel-admin">
+    <div class="px-page">
+      <div class="admin-section">
+        <div class="admin-section-header"><h3 id="fTitle">Add item</h3><span class="px-muted" id="fMsg"></span></div>
+        <div class="px-body">
+          <p class="px-muted">Link to the source and write your own summary. Don't paste copied articles, lyrics or media.</p>
+          <div class="px-form">
+            <label class="admin-field"><span>Kind</span><select id="fKind">{% for k in kinds %}<option value="{{ k }}">{{ k }}</option>{% endfor %}</select></label>
+            <label class="admin-field wide"><span>Title</span><input id="fTitleIn" maxlength="200"></label>
+            <label class="admin-field wide"><span>Link (http/https)</span><input id="fUrl" maxlength="1000"></label>
+            <label class="admin-field wide"><span>Summary (your words)</span><textarea id="fSummary" class="px-textarea" maxlength="1500"></textarea></label>
+            <label class="admin-field"><span>Tags (comma separated)</span><input id="fTags"></label>
+            <label class="admin-field"><span>BPM (songs)</span><input type="number" id="fBpm" min="60" max="220"></label>
+            <label class="admin-field"><span>Event date</span><input type="date" id="fDate"></label>
+            <label class="admin-field"><span>Location</span><input id="fLoc" maxlength="200"></label>
+            <label class="admin-field"><span>Source</span><input id="fSource" maxlength="120"></label>
+            <label class="admin-field"><span>Status</span><select id="fStatus"><option>published</option><option>draft</option><option>archived</option></select></label>
+          </div>
+          <div class="px-row" style="margin-top:8px">
+            <button class="btn btn-sm btn-accent" onclick="Pulse.saveItem()">Save</button>
+            <button class="btn btn-sm" onclick="Pulse.resetForm()">Clear</button>
+            <span style="flex:1"></span>
+            <button class="btn btn-sm" onclick="Pulse.seedTips()" title="Adds tip items from PASO's own knowledge base, labelled 'PASO knowledge base'">Add PASO tips</button>
+          </div>
+        </div>
+      </div>
+      <div class="admin-section"><table class="app-table" id="aTable"></table></div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const Pulse = (() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : null;
+  const KIND_PILL = {event: 'blue', song: 'accent', artist: 'green', performance: 'amber', news: '', tip: 'green'};
+  const json = (url, opts) => fetch(url, opts).then(async r => ({ok: r.ok, data: await r.json().catch(() => ({}))}));
+  const send = (url, method, body) => json(url, {method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body || {})});
+  let mode = 'feed', kindF = '', tagF = '', editId = null, timer = null, adminRows = [];
+
+  function tab(name, btn) {
+    document.querySelectorAll('.control-tab').forEach(b => b.classList.toggle('active', b === btn));
+    const panel = ['feed', 'events', 'saved'].includes(name) ? 'feed' : name;
+    document.querySelectorAll('.control-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + panel));
+    if (panel === 'feed') { mode = name; $('digestBox').style.display = name === 'feed' ? '' : 'none'; load(); }
+    if (name === 'scene') loadScene();
+    if (name === 'admin') loadAdmin();
+  }
+  function kind(el) { document.querySelectorAll('#kinds .px-chip').forEach(c => c.classList.toggle('active', c === el)); kindF = el.dataset.kind; load(); }
+  function tag(t) { tagF = tagF === t ? '' : t; load(); }
+  function debounced() { clearTimeout(timer); timer = setTimeout(load, 250); }
+
+  function card(i) {
+    const url = safeUrl(i.url);
+    return `<div class="px-card">
+      <div class="px-row"><span class="px-pill ${KIND_PILL[i.kind] || ''}">${esc(i.kind)}</span>
+        ${i.in_practice_range ? '<span class="px-pill green" title="Within your usual practice tempo (from Your scene)">in your practice range</span>' : ''}
+        ${i.source_name === 'PASO knowledge base' ? '<span class="px-pill">PASO tip</span>' : ''}
+        <span style="flex:1"></span><span class="px-clickable" title="${i.saved ? 'Unsave' : 'Save for later'}" onclick="Pulse.toggleSave(${i.id}, ${i.saved})">${i.saved ? '★' : '☆'}</span></div>
+      <h4>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(i.title)} ↗</a>` : esc(i.title)}</h4>
+      ${i.summary ? `<div class="px-small">${esc(i.summary)}</div>` : ''}
+      <div class="px-muted px-small">${[i.event_date && '📅 ' + esc(i.event_date), i.location && esc(i.location), i.bpm && Math.round(i.bpm) + ' BPM', i.source_name && 'via ' + esc(i.source_name)].filter(Boolean).join(' · ')}</div>
+      ${(i.tags || []).length ? `<div class="px-chips">${i.tags.map(t => `<span class="px-chip" onclick="Pulse.tag('${esc(t)}')">#${esc(t)}</span>`).join('')}</div>` : ''}</div>`;
+  }
+  async function load() {
+    const p = new URLSearchParams();
+    if (kindF) p.set('kind', kindF); if (tagF) p.set('tag', tagF); if ($('q').value) p.set('q', $('q').value);
+    if (mode === 'events') p.set('upcoming', '1'); if (mode === 'saved') p.set('saved', '1');
+    const {ok, data} = await json('/api/pulse/items?' + p);
+    if (!ok) return;
+    $('tags').innerHTML = data.tags.slice(0, 20).map(t => `<span class="px-chip ${t.tag === tagF ? 'active' : ''}" onclick="Pulse.tag('${esc(t.tag)}')">#${esc(t.tag)} <span class="px-muted">${t.count}</span></span>`).join('');
+    const empty = mode === 'saved' ? 'Nothing saved yet. Use ☆ on any item.' : mode === 'events' ? 'No upcoming events listed.'
+      : 'The feed is empty. {% if is_admin %}Add items in Manage feed.{% else %}The PASO team adds items here.{% endif %}';
+    $('list').innerHTML = data.items.length ? data.items.map(card).join('') : `<div class="px-empty">${empty}</div>`;
+  }
+  async function toggleSave(id, saved) { await fetch(`/api/pulse/items/${id}/save`, {method: saved ? 'DELETE' : 'POST'}); load(); }
+  async function digest(polish) {
+    $('digest').innerHTML = '<span class="px-muted">Loading…</span>';
+    const {ok, data} = await json('/api/pulse/digest' + (polish ? '?polish=1' : ''));
+    if (!ok) { $('digest').textContent = 'Digest unavailable.'; return; }
+    $('digest').innerHTML = esc(data.text) + (polish && !data.polished ? '\n<span class="px-muted">(AI polish is not configured; showing the standard digest.)</span>'
+      : data.polished ? '\n<span class="px-estimate">AI-written from the facts above</span>' : '');
+  }
+  async function loadScene() {
+    const {ok, data: s} = await json('/api/pulse/scene');
+    if (!ok) return;
+    const r = s.practice_range;
+    $('sceneTiles').innerHTML = [[s.songs, 'songs analysed'], [s.median_bpm ?? '–', 'median BPM'], [r ? r.low + '–' + r.high : '–', 'practice range (BPM)'], [s.avg_breaks ?? '–', 'breaks per song']]
+      .map(([v, l]) => `<div class="admin-stat-card"><div class="admin-stat-value">${v}</div><div class="admin-stat-label">${l}</div></div>`).join('');
+    const mx = Math.max(1, ...s.tempo_bands.map(b => b.count));
+    $('sceneTempo').innerHTML = s.songs ? s.tempo_bands.map(b => `<div class="px-row px-small" style="margin:4px 0"><span style="width:80px">${b.band}</span>
+      <div class="px-bar" style="flex:1"><span style="width:${b.count / mx * 100}%"></span></div><b style="width:24px;text-align:right">${b.count}</b></div>`).join('')
+      : '<div class="px-empty">No songs analysed yet.</div>';
+    $('sceneSections').innerHTML = s.sections.length ? s.sections.map(x => `<div class="px-row px-small"><span style="flex:1">${esc(x.kind)}</span><span>${x.songs} song${x.songs > 1 ? 's' : ''}</span></div>`).join('')
+      + `<p class="px-small">${s.songs_with_breaks} of ${s.songs} songs have at least one break.</p>` : '<div class="px-empty">No sections detected yet.</div>';
+    $('sceneBasis').textContent = s.basis;
+  }
+
+  // Admin
+  const F = ['Kind', 'TitleIn', 'Url', 'Summary', 'Tags', 'Bpm', 'Date', 'Loc', 'Source', 'Status'];
+  function resetForm() { editId = null; $('fTitle').textContent = 'Add item'; F.forEach(f => $('f' + f).value = ''); $('fKind').value = 'event'; $('fStatus').value = 'published'; }
+  async function loadAdmin() {
+    const {ok, data} = await json('/api/admin/pulse/items');
+    if (!ok) return;
+    adminRows = data.items;
+    $('aTable').innerHTML = '<tr><th class="id-col">ID</th><th>Kind</th><th>Title</th><th>Date</th><th>Status</th><th class="actions-col"></th></tr>' +
+      (adminRows.length ? adminRows.map(i => `<tr><td class="id-col">${i.id}</td><td>${esc(i.kind)}</td><td class="name-col">${esc(i.title)}</td><td>${esc(i.event_date || '')}</td>
+        <td>${esc(i.status)}</td><td class="actions-col"><span class="px-clickable" onclick="Pulse.edit(${i.id})">Edit</span> · <span class="px-clickable" onclick="Pulse.del(${i.id})">Delete</span></td></tr>`).join('')
+        : '<tr><td colspan="6" class="empty-row">No items yet.</td></tr>');
+  }
+  function edit(id) {
+    const i = adminRows.find(x => x.id === id); if (!i) return;
+    editId = id; $('fTitle').textContent = 'Edit item #' + id;
+    $('fKind').value = i.kind; $('fTitleIn').value = i.title; $('fUrl').value = i.url || ''; $('fSummary').value = i.summary || '';
+    $('fTags').value = (i.tags || []).join(', '); $('fBpm').value = i.bpm || ''; $('fDate').value = i.event_date || '';
+    $('fLoc').value = i.location || ''; $('fSource').value = i.source_name || ''; $('fStatus').value = i.status;
+    window.scrollTo({top: 0, behavior: 'smooth'});
+  }
+  async function saveItem() {
+    const body = {kind: $('fKind').value, title: $('fTitleIn').value, url: $('fUrl').value, summary: $('fSummary').value, tags: $('fTags').value,
+      bpm: $('fBpm').value, event_date: $('fDate').value, location: $('fLoc').value, source_name: $('fSource').value, status: $('fStatus').value};
+    const {ok, data} = await send(editId ? '/api/admin/pulse/items/' + editId : '/api/admin/pulse/items', editId ? 'PATCH' : 'POST', body);
+    $('fMsg').textContent = ok ? 'Saved.' : (data.error || 'Could not save.');
+    if (ok) { resetForm(); loadAdmin(); }
+  }
+  async function del(id) { if (confirm('Delete this item for everyone?')) { await fetch('/api/admin/pulse/items/' + id, {method: 'DELETE'}); loadAdmin(); } }
+  async function seedTips() {
+    const {ok, data} = await send('/api/admin/pulse/seed-tips', 'POST');
+    $('fMsg').textContent = ok ? `Added ${data.added} PASO tips.` : (data.error || 'Failed.');
+    loadAdmin();
+  }
+
+  load(); digest(false);
+  return {tab, kind, tag, debounced, toggleSave, digest, saveItem, resetForm, edit, del, seedTips};
+})();
+</script>
+{% endblock %}

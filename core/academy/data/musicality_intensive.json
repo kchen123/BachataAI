@@ -1,0 +1,46 @@
+{
+  "key": "musicality-intensive",
+  "version": "paso.academy.musicality-intensive.v1",
+  "title": "Musicality Intensive",
+  "level": "improver",
+  "summary": "Three focused lessons for dancers who know the basic: lock in the count, hit the breaks, and dance to music you didn't choose.",
+  "modules": [
+    {"key": "listening", "title": "Listening", "lessons": [
+      {"key": "instruments", "title": "Instruments and the 1",
+       "objectives": ["Use the bass and bongo to find the 1"],
+       "explanation": "When you lose the count, go back to the instruments: the bass anchors the strong beats, the bongo's pattern repeats each bar, and the güira marks every beat. Use Musicality's 'This beat is 1' to test yourself.",
+       "key_points": ["Bass first, then bongo, then guitar.", "Changes usually start on a 1."],
+       "mistakes": ["error.losing_count"], "knowledge": ["mus.instruments", "mus.eight_count", "mus.accents"],
+       "drills": [
+         {"key": "find-the-one", "title": "Find the 1 in three songs", "kb_drill": "drill.count_out_loud", "required": true,
+          "instructions": "Analyse three songs in Musicality. For each, play it and press 'This beat is 1' only if PASO's count disagrees with yours.",
+          "criteria": [{"id": "self-three", "label": "I found the 1 in three songs within the first phrase", "source": "self"}]}
+       ]},
+      {"key": "break-master", "title": "Break master",
+       "objectives": ["Mark most breaks in a song"],
+       "explanation": "Pick a song with several breaks and mark every one of them. Vary how you mark them: a freeze, a slow body roll, a dip with a partner who knows it.",
+       "key_points": ["Anticipate from the phrase structure.", "Restart cleanly on the music."],
+       "mistakes": ["error.danced_through_break"], "knowledge": ["mus.breaks", "move.dip_basic"],
+       "drills": [
+         {"key": "mark-most-breaks", "title": "Mark most breaks", "kb_drill": "drill.break_hits", "required": true,
+          "instructions": "Film a song with at least two breaks.",
+          "criteria": [
+            {"id": "breaks", "label": "At least 2 breaks marked", "source": "timing", "metric": "breaks_marked", "op": ">=", "target": 2, "unit": "breaks"},
+            {"id": "ratio", "label": "At least 60% of breaks marked", "source": "timing", "metric": "breaks_marked_ratio", "op": ">=", "target": 0.6, "unit": "ratio"}
+          ]}
+       ]},
+      {"key": "unknown-music", "title": "Unknown music",
+       "objectives": ["Stay on time with a song you didn't choose"],
+       "explanation": "In a Jack & Jill you don't pick the song. Use the rhythm trainer's random tempo, then film yourself to a song a friend chooses.",
+       "key_points": ["First phrase: listen and do a basic.", "Second phrase: start your ideas."],
+       "mistakes": ["error.rushing", "error.losing_count"], "knowledge": ["drill.random_song", "term.jack_and_jill"],
+       "drills": [
+         {"key": "random-song", "title": "Random song", "kb_drill": "drill.random_song", "required": true,
+          "instructions": "Film yourself to a song you have not danced to before.",
+          "criteria": [
+            {"id": "musicality", "label": "Musicality score at least 60/100", "source": "timing", "metric": "score", "op": ">=", "target": 60, "unit": "/100"}
+          ]}
+       ]}
+    ]}
+  ]
+}

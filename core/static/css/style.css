@@ -839,6 +839,21 @@
 .metrics-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 .metrics-content { padding: 8px; }
 #metricsCanvas { width: 100%; height: 120px; cursor: crosshair; }
+#movementCanvas { width: 100%; height: 150px; cursor: crosshair; display: block; }
+.movement-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; font-size: 11px; }
+.movement-event-list { max-height: 112px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 3px; margin-bottom: 6px; }
+.movement-event { cursor: pointer; gap: 8px; }
+.movement-event:hover, .movement-event.active { background: rgba(255, 255, 255, 0.12); }
+.movement-event-low { opacity: 0.55; }
+/* Testing page: movement lab (reuses the dark metrics-panel look) */
+.testing-dark { background: #15151f; color: rgba(255, 255, 255, 0.85); border-radius: 8px; padding: 10px; }
+.testing-dark .metrics-tab { font-size: 12px; }
+.testing-stage { position: relative; width: 100%; max-width: 880px; background: #000; border-radius: 4px; overflow: hidden; margin: 6px auto; }
+.testing-stage video, .testing-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.testing-num { width: 56px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); color: #fff; border-radius: 8px; font-size: 11px; padding: 1px 4px; }
+.testing-text { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); color: #fff; border-radius: 8px; font-size: 11px; padding: 3px 6px; }
+.testing-synthetic-banner { color: #ffc800; font-size: 11px; margin: 4px 0; }
+#truthCanvas { width: 100%; height: 16px; display: block; }
 
 .angles-person { margin-bottom: 6px; }
 .angles-person-label { font-size: 10px; font-weight: 600; margin-bottom: 4px; }

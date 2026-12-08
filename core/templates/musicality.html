@@ -1,0 +1,361 @@
+{% extends "base.html" %}
+{% block title %}Musicality{% endblock %}
+
+{% block content %}
+<div class="control-wrapper">
+  <div class="control-tabs">
+    <button class="control-tab active" data-tab="songs" onclick="Mus.tab('songs', this)">Songs</button>
+    <button class="control-tab" data-tab="trainer" onclick="Mus.tab('trainer', this)">Rhythm trainer</button>
+    <button class="control-tab" data-tab="learn" onclick="Mus.tab('learn', this)">Learn</button>
+  </div>
+
+  <!-- ── Songs ─────────────────────────────────────────────── -->
+  <div class="control-panel active" id="panel-songs">
+    <div class="px-page">
+      <p class="px-intro">Find the beat, the 1–8 count, breaks and sections of the music in your videos, then see how your steps line up with it.
+        Your browser decodes the soundtrack and sends a low-quality mono copy for analysis. PASO stores only the result (beat times, counts and sections), never the audio.</p>
+
+      <div class="admin-section">
+        <div class="admin-section-header"><h3>Analyse a song</h3><span class="px-muted" id="anStatus"></span></div>
+        <div class="px-body">
+          <div class="px-row">
+            <select id="anVideo" class="px-input" style="min-width:280px"><option value="">Choose one of your videos…</option></select>
+            <button class="btn btn-sm btn-accent" onclick="Mus.analyseVideo()">Analyse soundtrack</button>
+            <span class="px-muted">or</span>
+            <input type="file" id="anFile" accept="audio/*,video/*" class="px-small">
+            <button class="btn btn-sm" onclick="Mus.analyseFile()">Analyse file</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="admin-section">
+        <div class="admin-section-header"><h3>Your songs</h3></div>
+        <table class="app-table" id="songTable">
+          <tr><th class="id-col">#</th><th>Title</th><th>BPM</th><th>Length</th><th>Sections</th><th>Breaks</th><th>Video</th><th class="actions-col"></th></tr>
+          <tr><td colspan="8" class="empty-row">Loading…</td></tr>
+        </table>
+      </div>
+
+      <div class="admin-section px-hidden" id="detail">
+        <div class="admin-section-header">
+          <h3 id="dTitle">Song</h3>
+          <div class="px-row">
+            <a class="btn btn-sm px-hidden" id="dStudio" href="#">Open in Studio</a>
+            <button class="btn btn-sm" onclick="Mus.rename()">Rename</button>
+          </div>
+        </div>
+        <div class="px-body">
+          <div class="px-stats" id="dStats"></div>
+          <div class="testing-dark" style="margin-top:10px">
+            <div class="movement-controls">
+              <button class="sp-btn" id="dPlay" onclick="Mus.play()">▶︎ Play</button>
+              <button class="sp-btn" id="dClick" onclick="Mus.toggleClick()" title="Click on every beat (1 high, 4 and 8 accented)">Click</button>
+              <button class="sp-btn" onclick="Mus.setOne()" title="If the count is off, press while the music is on the real 1">This beat is 1</button>
+              <span class="sp-time" id="dTime">0:00.00</span>
+              <span class="angles-label" id="dMediaNote"></span>
+              <span style="flex:1"></span>
+              <span class="sp-count" id="dCount" style="position:static;font-size:34px">–</span>
+            </div>
+            <canvas id="dCanvas" class="px-chart" style="height:120px;cursor:pointer" title="Click to seek"></canvas>
+            <div class="angles-label" style="margin-top:4px">
+              <span style="color:#3b82f6">■</span> Derecho &nbsp; <span style="color:#8b5cf6">■</span> Majao &nbsp;
+              <span style="color:#ff8800">■</span> Mambo &nbsp; <span style="color:#e04040">■</span> Break &nbsp;
+              <span style="color:#6b7280">■</span> Intro / outro &nbsp; · orange ticks are count 1
+            </div>
+            <video id="dMedia" playsinline style="display:none"></video>
+          </div>
+          <div class="px-grid-2" style="margin-top:12px">
+            <div>
+              <div class="px-h4">Sections <span class="px-estimate">estimate</span></div>
+              <table class="app-table" id="dSections"></table>
+            </div>
+            <div>
+              <div class="px-h4">How to read this</div>
+              <ul class="px-small" id="dCaveats"></ul>
+            </div>
+          </div>
+          <div id="timingBox" class="px-hidden" style="margin-top:12px">
+            <div class="px-row"><div class="px-h4" style="margin:0">Your timing</div>
+              <button class="btn btn-sm btn-accent" onclick="Mus.timing()">Check my timing</button>
+              <span class="px-muted" id="tStatus">Uses this video's pose analysis and the beat grid.</span></div>
+            <div id="tOut"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Rhythm trainer ─────────────────────────────────────── -->
+  <div class="control-panel" id="panel-trainer">
+    <div class="px-page">
+      <p class="px-intro">Practise counting and hitting breaks with a synthesised bachata rhythm (original sounds, no recordings).
+        Surprise breaks drop the music for one or two beats at random phrase starts. Freeze or hit them with your partner.</p>
+      <div class="admin-section">
+        <div class="px-body">
+          <div class="px-row">
+            <label class="admin-field"><span>Tempo <b id="tBpmVal">125</b> BPM</span><input type="range" id="tBpm" min="90" max="170" value="125" style="width:220px"></label>
+            <label class="admin-field"><span>Sound</span><select id="tMode" class="px-input"><option value="rhythm">Bachata rhythm</option><option value="click">Click</option></select></label>
+            <label class="admin-field"><span>Surprise breaks</span><select id="tBreaks" class="px-input"><option value="0">None</option><option value="0.2">Some</option><option value="0.45">Lots</option></select></label>
+            <label class="admin-field"><span>Random tempo</span><select id="tRandom" class="px-input"><option value="0">No</option><option value="1">Pick for me (J&amp;J style)</option></select></label>
+            <button class="btn btn-sm btn-accent" id="tStart" onclick="Mus.trainer()">Start</button>
+          </div>
+          <div style="text-align:center;margin:18px 0 6px">
+            <div id="tCount" style="font-size:72px;font-weight:700;font-family:var(--mono);color:var(--text-primary);line-height:1">–</div>
+            <div class="px-muted" id="tInfo">Counts 4 and 8 (the tap) show in orange. Breaks show as BREAK.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Learn ─────────────────────────────────────────────── -->
+  <div class="control-panel" id="panel-learn">
+    <div class="px-page" id="learnBody"><div class="px-empty">Loading musicality concepts…</div></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/paso_audio.js') }}"></script>
+<script>
+const Mus = (() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const fmt = t => { if (t == null || !isFinite(t)) return '–'; const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2); };
+  const COLORS = {intro: '#6b7280', derecho: '#3b82f6', majao: '#8b5cf6', mambo: '#ff8800', break: '#e04040', outro: '#6b7280'};
+  let lib = [], songs = [], cur = null, fileUrl = null, lastFile = null, raf = null, click = false, actx = null, lastBeat = -1;
+  const media = $('dMedia');
+
+  function tab(name, btn) {
+    document.querySelectorAll('.control-tab').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.control-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
+    if (name === 'learn') learn();
+  }
+  function status(t) { $('anStatus').textContent = t || ''; }
+
+  async function init() {
+    const r = await fetch('/api/studio/library');
+    lib = r.ok ? (await r.json()).videos : [];
+    $('anVideo').innerHTML = '<option value="">Choose one of your videos…</option>' + lib.map(v => `<option value="${v.id}">#${v.id} ${esc(v.title)}</option>`).join('');
+    await loadSongs();
+    const q = new URLSearchParams(location.search);
+    if (q.get('video')) {
+      const s = songs.find(x => x.video_id === +q.get('video'));
+      if (s) open(s.id); else { $('anVideo').value = q.get('video'); }
+    }
+    $('tBpm').oninput = e => { $('tBpmVal').textContent = e.target.value; };
+    $('dCanvas').addEventListener('click', e => {
+      if (!cur || !media.src) return;
+      const r = e.currentTarget.getBoundingClientRect();
+      media.currentTime = ((e.clientX - r.left) / r.width) * cur.result.duration_sec;
+    });
+  }
+  async function loadSongs() {
+    const r = await fetch('/api/musicality/songs');
+    songs = r.ok ? (await r.json()).songs : [];
+    const t = $('songTable');
+    const head = t.rows[0].outerHTML;
+    if (!songs.length) { t.innerHTML = head + '<tr><td colspan="8" class="empty-row">No songs yet. Analyse a video\'s soundtrack above.</td></tr>'; return; }
+    t.innerHTML = head + songs.map(s => `<tr class="px-clickable" onclick="Mus.open(${s.id})">
+      <td class="id-col">${s.id}</td><td class="name-col">${esc(s.title || 'Untitled')}</td><td>${s.bpm ? s.bpm.toFixed(1) : '–'}</td>
+      <td>${fmt(s.duration_sec)}</td><td>${esc([...new Set(s.sections)].filter(k => k !== 'break').join(', '))}</td><td>${s.breaks}</td>
+      <td>${s.video_id ? '#' + s.video_id : '<span class="px-muted">file</span>'}</td>
+      <td class="actions-col"><span class="px-clickable" title="Delete this analysis" onclick="event.stopPropagation();Mus.remove(${s.id})">✕</span></td></tr>`).join('');
+  }
+  async function analyseVideo() {
+    const id = +$('anVideo').value;
+    if (!id) { status('Choose a video first.'); return; }
+    const v = lib.find(x => x.id === id);
+    try { const res = await PasoAudio.analyseVideo(id, v && v.title, status); status(res.served_from_cache ? 'Already analysed: loaded.' : 'Done.'); await loadSongs(); open(res.id); }
+    catch (e) { status(e.message); }
+  }
+  async function analyseFile() {
+    const f = $('anFile').files[0];
+    if (!f) { status('Choose a file first.'); return; }
+    try {
+      const res = await PasoAudio.analyseFile(f, null, status);
+      lastFile = {id: res.id, url: URL.createObjectURL(f)};
+      status('Done.'); await loadSongs(); open(res.id);
+    } catch (e) { status(e.message); }
+  }
+  async function open(id) {
+    const r = await fetch('/api/musicality/' + id);
+    if (!r.ok) return;
+    cur = await r.json();
+    media.pause();
+    $('detail').classList.remove('px-hidden');
+    $('dTitle').textContent = cur.title || 'Song';
+    const res = cur.result;
+    const tiles = [[res.bpm.toFixed(1), 'BPM'], [res.beats.length, 'Beats'], [Math.floor(res.beats.length / 8), '8-counts'],
+      [res.breaks.length, 'Breaks'], [Math.round((res.count_confidence || 0) * 100) + '%', 'Count confidence']];
+    $('dStats').innerHTML = tiles.map(([v, l]) => `<div class="admin-stat-card"><div class="admin-stat-value">${v}</div><div class="admin-stat-label">${l}</div></div>`).join('');
+    $('dSections').innerHTML = '<tr><th>Section</th><th>From</th><th>To</th></tr>' + res.sections.map(s =>
+      `<tr class="px-clickable" onclick="Mus.seek(${s.start})"><td class="name-col"><span style="color:${COLORS[s.kind]}">■</span> ${esc(s.label)}</td><td>${fmt(s.start)}</td><td>${fmt(s.end)}</td></tr>`).join('');
+    $('dCaveats').innerHTML = (res.caveats || []).map(c => `<li>${esc(c)}</li>`).join('');
+    if (cur.video_id) {
+      media.src = '/media/video/' + cur.video_id; $('dMediaNote').textContent = '';
+      $('dStudio').classList.remove('px-hidden'); $('dStudio').href = '/studio?open=' + cur.video_id;
+      $('timingBox').classList.remove('px-hidden'); $('tOut').innerHTML = '';
+    } else {
+      $('dStudio').classList.add('px-hidden'); $('timingBox').classList.add('px-hidden');
+      if (lastFile && lastFile.id === cur.id) { media.src = lastFile.url; $('dMediaNote').textContent = ''; }
+      else { media.removeAttribute('src'); $('dMediaNote').textContent = 'Analysed from a local file: choose it again to play along.'; }
+    }
+    draw();
+    if (!raf) loop();
+    $('detail').scrollIntoView({behavior: 'smooth', block: 'start'});
+  }
+  function seek(t) { if (media.src) media.currentTime = t; }
+  function play() {
+    if (!media.src) return;
+    if (media.paused) media.play(); else media.pause();
+  }
+  function toggleClick() {
+    click = !click; $('dClick').classList.toggle('on', click);
+    if (click && !actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  function beatIdx(t) {
+    const b = cur.result.beats; let lo = 0, hi = b.length - 1;
+    if (!b.length || t < b[0] - 0.08) return -1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (b[m] <= t + 0.04) lo = m; else hi = m - 1; }
+    return lo;
+  }
+  async function setOne() {
+    if (!cur) return;
+    const i = beatIdx(media.currentTime);
+    if (i < 0) return;
+    const r = await fetch('/api/musicality/' + cur.id, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({one_beat_index: i})});
+    if (r.ok) { const u = await r.json(); cur.result.counts = u.result.counts; cur.count_offset = u.count_offset; draw(); }
+  }
+  function beep(c) {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.value = c === 1 ? 1500 : (c === 4 || c === 8) ? 1100 : 800;
+    g.gain.setValueAtTime(0.25, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.05);
+    o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.06);
+  }
+  function loop() {
+    if (cur) {
+      const t = media.currentTime || 0, i = beatIdx(t);
+      $('dTime').textContent = fmt(t);
+      $('dPlay').textContent = media.paused ? '▶︎ Play' : '❚❚ Pause';
+      const c = i >= 0 ? cur.result.counts[i] : null;
+      const el = $('dCount');
+      el.textContent = c || '–'; el.classList.toggle('accent', c === 4 || c === 8);
+      if (click && !media.paused && i >= 0 && i !== lastBeat) beep(c);
+      lastBeat = i;
+      draw(t);
+    }
+    raf = requestAnimationFrame(loop);
+  }
+  function draw(t) {
+    const c = $('dCanvas'); if (!cur) return;
+    const w = c.clientWidth, h = c.clientHeight; if (c.width !== w) c.width = w; if (c.height !== h) c.height = h;
+    const ctx = c.getContext('2d'), res = cur.result, dur = res.duration_sec, X = x => (x / dur) * w;
+    ctx.clearRect(0, 0, w, h);
+    res.sections.forEach(s => { ctx.fillStyle = COLORS[s.kind] || '#555'; ctx.globalAlpha = 0.22; ctx.fillRect(X(s.start), 0, X(s.end) - X(s.start), h); });
+    ctx.globalAlpha = 1;
+    const e = res.energy_10hz || [];
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath();
+    e.forEach((v, i) => { const x = (i / Math.max(1, e.length - 1)) * w, y = h - 14 - v * (h - 30); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.stroke();
+    const dense = res.beats.length / w > 0.3;
+    res.beats.forEach((b, i) => {
+      const one = res.counts[i] === 1;
+      if (dense && !one) return;
+      ctx.fillStyle = one ? '#ff8800' : 'rgba(255,255,255,0.3)';
+      ctx.fillRect(X(b), one ? h - 14 : h - 8, one ? 2 : 1, one ? 14 : 8);
+    });
+    if (t != null) { ctx.fillStyle = '#fff'; ctx.fillRect(X(t) - 1, 0, 2, h); }
+  }
+  async function rename() {
+    if (!cur) return;
+    const t = prompt('Song title', cur.title || '');
+    if (t == null) return;
+    const r = await fetch('/api/musicality/' + cur.id, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({title: t})});
+    if (r.ok) { cur.title = t; $('dTitle').textContent = t; loadSongs(); }
+  }
+  async function remove(id) {
+    if (!confirm('Delete this song analysis? (The video is not affected.)')) return;
+    const r = await fetch('/api/musicality/' + id, {method: 'DELETE'});
+    if (r.ok) { if (cur && cur.id === id) { cur = null; $('detail').classList.add('px-hidden'); media.pause(); } loadSongs(); }
+  }
+  async function timing() {
+    if (!cur || !cur.video_id) return;
+    $('tStatus').textContent = 'Measuring…';
+    const r = await fetch('/api/videos/' + cur.video_id + '/timing');
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { $('tStatus').textContent = d.error || 'Could not measure timing.'; return; }
+    $('tStatus').textContent = '';
+    const SEC = {derecho: 'Derecho', majao: 'Majao', mambo: 'Mambo', intro: 'Intro', outro: 'Outro', break: 'Break'};
+    $('tOut').innerHTML = d.dancers.map(x => {
+      const who = 'Dancer ' + (x.dancer + 1) + (x.role ? ' (' + x.role + ')' : '');
+      if (!x.available) return `<div class="px-card"><h4>${esc(who)}</h4><span class="px-muted">${esc(x.reason)}</span></div>`;
+      const secs = Object.entries(x.by_section).map(([k, v]) => `<tr><td class="name-col">${SEC[k] || k}</td><td>${v.median_ms > 0 ? '+' : ''}${v.median_ms} ms</td><td>${Math.round(v.on_beat_ratio * 100)}%</td><td>${v.steps}</td></tr>`).join('');
+      const brk = x.breaks.length ? x.breaks.map(b => `${fmt(b.start)} ${b.marked ? '<span class="px-pill green">marked</span>' : '<span class="px-pill amber">danced through</span>'}`).join(' · ') : '<span class="px-muted">no breaks in this song</span>';
+      return `<div class="px-card" style="margin-top:8px">
+        <h4>${esc(who)} · musicality ${x.score}/100 <span class="px-estimate">estimate</span></h4>
+        <div class="px-stats">
+          <div class="admin-stat-card"><div class="admin-stat-value">${Math.round(x.on_beat_ratio * 100)}%</div><div class="admin-stat-label">steps on the beat</div></div>
+          <div class="admin-stat-card"><div class="admin-stat-value">${x.median_offset_ms > 0 ? '+' : ''}${x.median_offset_ms}</div><div class="admin-stat-label">median ms (+ late)</div></div>
+          <div class="admin-stat-card"><div class="admin-stat-value">±${x.spread_ms}</div><div class="admin-stat-label">spread ms</div></div>
+          <div class="admin-stat-card"><div class="admin-stat-value">${x.tap_on_4_8_ratio == null ? '–' : Math.round(x.tap_on_4_8_ratio * 100) + '%'}</div><div class="admin-stat-label">taps on 4 / 8</div></div>
+        </div>
+        <p style="margin:8px 0 4px">Overall you are <b>${esc(x.verdict)}</b> across ${x.steps} detected steps.</p>
+        ${secs ? `<table class="app-table"><tr><th>Section</th><th>Median</th><th>On beat</th><th>Steps</th></tr>${secs}</table>` : ''}
+        <p class="px-small" style="margin-top:6px">Breaks: ${brk}</p>
+        <canvas class="px-chart" style="height:90px" data-offsets='${JSON.stringify(x.events.filter(e => e.type === "step").map(e => e.offset_ms))}'></canvas>
+      </div>`;
+    }).join('') + `<ul class="px-small">${d.caveats.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`;
+    document.querySelectorAll('#tOut canvas[data-offsets]').forEach(drawHist);
+  }
+  function drawHist(c) {
+    const offs = JSON.parse(c.dataset.offsets || '[]'), w = c.clientWidth, h = c.clientHeight;
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d'), bins = new Array(25).fill(0), lo = -250, step = 20;
+    offs.forEach(o => { const k = Math.floor((o - lo) / step); if (k >= 0 && k < bins.length) bins[k]++; });
+    const mx = Math.max(1, ...bins), bw = w / bins.length;
+    bins.forEach((n, k) => {
+      const centre = lo + (k + 0.5) * step;
+      ctx.fillStyle = Math.abs(centre) <= 70 ? '#00aa46' : '#e8a317';
+      ctx.fillRect(k * bw + 1, h - 14 - (n / mx) * (h - 20), bw - 2, (n / mx) * (h - 20));
+    });
+    ctx.fillStyle = '#8a8d9c'; ctx.font = '10px sans-serif';
+    ctx.fillText('early', 2, h - 2); ctx.fillText('on the beat', w / 2 - 26, h - 2); ctx.fillText('late', w - 22, h - 2);
+  }
+
+  // ── Rhythm trainer ──
+  const met = new PasoAudio.Metronome();
+  function trainer() {
+    if (met.running) { met.stop(); $('tStart').textContent = 'Start'; $('tCount').textContent = '–'; return; }
+    let bpm = +$('tBpm').value;
+    if ($('tRandom').value === '1') { bpm = 100 + Math.round(Math.random() * 55); $('tBpm').value = bpm; $('tBpmVal').textContent = bpm; }
+    const p = parseFloat($('tBreaks').value), breaks = [];
+    for (let phrase = 2; phrase < 400; phrase++) if (Math.random() < p) { const b0 = phrase * 8; breaks.push(b0, b0 + 1); if (Math.random() < 0.4) breaks.push(b0 + 2, b0 + 3); }
+    met.onBeat = ({count, silent}) => {
+      const el = $('tCount');
+      el.textContent = silent ? 'BREAK' : count;
+      el.style.color = silent ? 'var(--red)' : (count === 4 || count === 8) ? 'var(--accent)' : 'var(--text-primary)';
+    };
+    met.start({bpm, mode: $('tMode').value, breaks});
+    $('tStart').textContent = 'Stop';
+    $('tInfo').textContent = bpm + ' BPM' + (breaks.length ? ' · surprise breaks on' : '');
+  }
+
+  // ── Learn (knowledge base) ──
+  let learned = false;
+  async function learn() {
+    if (learned) return;
+    learned = true;
+    const r = await fetch('/api/knowledge/search?category=musicality&limit=40');
+    const body = $('learnBody');
+    if (!r.ok) { body.innerHTML = '<div class="px-empty">The knowledge base is not available.</div>'; learned = false; return; }
+    const d = await r.json();
+    body.innerHTML = '<p class="px-intro">Core bachata musicality ideas from the PASO knowledge base (original PASO content).</p><div class="px-grid">' +
+      d.results.map(e => `<div class="px-card"><h4>${esc(e.title)}</h4><div>${esc(e.summary)}</div>${(e.points || []).length ? '<ul class="px-small">' + e.points.map(p => `<li>${esc(p)}</li>`).join('') + '</ul>' : ''}</div>`).join('') + '</div>';
+  }
+
+  init();
+  return {tab, analyseVideo, analyseFile, open, seek, play, toggleClick, setOne, rename, remove, timing, trainer};
+})();
+</script>
+{% endblock %}

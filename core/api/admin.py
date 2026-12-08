@@ -63,6 +63,14 @@ def control():
                            analyzed_videos_json=analyzed_videos)
 
 
+@admin_bp.route("/testing")
+def testing():
+    denied = require_admin()
+    if denied:
+        return denied
+    return render_template("testing.html")
+
+
 @admin_bp.route("/admin")
 def admin_redirect():
     return redirect("/control")

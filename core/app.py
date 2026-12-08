@@ -16,6 +16,27 @@ from core.api.analysis import analysis_bp
 from core.api.poc import poc_bp
 from core.api.admin import admin_bp
 from core.api.media import media_bp
+from core.api.movement import movement_bp
+from core.api.testing_lab import testing_bp
+
+# Founder-testing feature modules: (module, blueprint attribute).
+FEATURE_BLUEPRINTS = [
+    ("core.api.studio", "studio_bp"),
+    ("core.api.musicality", "musicality_bp"),
+    ("core.api.knowledge", "knowledge_bp"),
+    ("core.api.coach", "coach_bp"),
+    ("core.api.repertoire", "repertoire_bp"),
+    ("core.api.arena", "arena_bp"),
+    ("core.api.pulse", "pulse_bp"),
+    ("core.api.progress", "progress_bp"),
+    ("core.api.academy", "academy_bp"),
+]
+
+
+def _register_features(app):
+    import importlib
+    for module, attr in FEATURE_BLUEPRINTS:
+        app.register_blueprint(getattr(importlib.import_module(module), attr))
 
 
 def _on_cloud_run() -> bool:
@@ -36,12 +57,39 @@ def _load_secret_key() -> str:
     return secrets.token_urlsafe(64)
 
 
+# Highest migration number approved to run automatically on boot. Later migrations
+# (new feature tables) are skipped until a release is approved: raise this number in
+# that release, or set PASO_APPLY_MIGRATIONS_THROUGH for a deliberate, approved run.
+# This protects production, because the local dev config also points at Cloud SQL.
+APPROVED_MIGRATIONS_THROUGH = 21
+
+
+def _migration_number(path: Path) -> int | None:
+    head = path.name.split("_", 1)[0]
+    return int(head) if head.isdigit() else None
+
+
+def migrations_to_run(migrations_dir: Path, approved_through: int | None = None) -> tuple[list[Path], list[Path]]:
+    """(to_run, held_back) in filename order."""
+    if approved_through is None:
+        env = os.environ.get("PASO_APPLY_MIGRATIONS_THROUGH", "")
+        approved_through = int(env) if env.isdigit() else APPROVED_MIGRATIONS_THROUGH
+    run, held = [], []
+    for f in sorted(migrations_dir.glob("*.sql")):
+        n = _migration_number(f)
+        (held if n is not None and n > approved_through else run).append(f)
+    return run, held
+
+
 def _run_migrations():
-    """Auto-create schema and tables on startup."""
+    """Auto-create schema and tables on startup (approved migrations only)."""
     from core.adapters.repository import Repository
     migrations_dir = Path(__file__).resolve().parent.parent / "migrations"
+    to_run, held = migrations_to_run(migrations_dir)
+    if held:
+        print(f"Migrations held back pending release approval: {', '.join(f.name for f in held)}")
     with Repository() as repo:
-        for sql_file in sorted(migrations_dir.glob("*.sql")):
+        for sql_file in to_run:
             try:
                 repo.execute(sql_file.read_text())
             except Exception as e:
@@ -98,6 +146,9 @@ def create_app(init_db: bool = True):
     app.register_blueprint(poc_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(media_bp)
+    app.register_blueprint(movement_bp)
+    app.register_blueprint(testing_bp)
+    _register_features(app)
 
     @app.context_processor
     def inject_user_tier():

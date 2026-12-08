@@ -165,12 +165,45 @@
       <div class="metrics-tabs">
         <button class="metrics-tab active" onclick="switchMetricsTab('speed', this)">Speed</button>
         <button class="metrics-tab" onclick="switchMetricsTab('angles', this)">Angles</button>
+        <button class="metrics-tab" onclick="switchMetricsTab('movement', this)">Movement</button>
       </div>
       <div class="metrics-content" id="metricsSpeed">
         <canvas id="metricsCanvas"></canvas>
       </div>
       <div class="metrics-content hidden" id="metricsAngles">
         <div class="metrics-angles-grid" id="anglesGrid"></div>
+      </div>
+      <div class="metrics-content hidden" id="metricsMovement">
+        <div class="movement-controls">
+          <select class="pose-ctrl-select" id="movementDancer" onchange="drawMovementGraph(); renderMovementEvents()" title="Dancer"></select>
+          <select class="pose-ctrl-select" id="movementMetric" onchange="drawMovementGraph(); renderMovementEvents()" title="Metric"></select>
+          <label class="pose-ctrl-item" title="Recent foot paths on the video">
+            <input type="checkbox" id="ovFeet" onchange="setMovementOverlay('feet', this.checked)"><span>Feet trail</span>
+          </label>
+          <label class="pose-ctrl-item" title="Recent hip-centre path on the video">
+            <input type="checkbox" id="ovHip" onchange="setMovementOverlay('hip', this.checked)"><span>Hip path</span>
+          </label>
+          <label class="pose-ctrl-item" title="Show steps, taps, pivots, turns and pauses on the video as they happen">
+            <input type="checkbox" id="ovEvents" checked onchange="setMovementOverlay('events', this.checked)"><span>Event labels</span>
+          </label>
+          <span class="angles-label" id="movementReadout"></span>
+          <span style="flex:1"></span>
+          <button class="pose-ctrl-btn" onclick="MovementHost.onExport(false)" title="Download the full structured analysis (JSON)">Export</button>
+          <button class="pose-ctrl-btn" onclick="MovementHost.onExport(true)" title="Download the compact context used for AI coaching">Export AI</button>
+        </div>
+        <div class="angles-label" id="movementStatus"></div>
+        <canvas id="movementCanvas"></canvas>
+        <div class="movement-controls" style="margin-top:6px">
+          <span class="angles-label">Events</span>
+          <select class="pose-ctrl-select" id="movementEventFilter" onchange="renderMovementEvents()" title="Event type">
+            <option value="all">All</option><option value="step">Steps</option><option value="tap">Taps</option>
+            <option value="pivot">Pivots</option><option value="turn">Turns</option><option value="pause">Pauses</option>
+            <option value="segment_boundary">Segments</option>
+          </select>
+          <span class="angles-label">click an event to jump to it</span>
+        </div>
+        <div class="movement-event-list" id="movementEvents"></div>
+        <div class="metrics-angles-grid" id="movementSummary"></div>
       </div>
     </div>
   </div>
@@ -214,6 +247,9 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/movement.js') }}"></script>
+<script src="{{ url_for('static', filename='js/paso_audio.js') }}"></script>
+<script src="{{ url_for('static', filename='js/studio_player.js') }}"></script>
 <script>
 
 const FOLDER_ID = {{ folder.id if folder else 'null' }};
@@ -459,6 +495,7 @@ async function playVideo(videoId, url, title, hasPose) {
   if (!url) return;
   currentVideoId = videoId;
   document.getElementById('videoId').textContent = '#' + videoId;
+  resetMovement();
   document.getElementById('videoTitle').textContent = title;
   const player = document.getElementById('videoPlayer');
   player.src = url;
@@ -492,6 +529,7 @@ async function playVideo(videoId, url, title, hasPose) {
   player.addEventListener('play', startPoseLoop);
   player.addEventListener('pause', stopPoseLoop);
   player.addEventListener('seeked', drawCurrentPose);
+  if (window.StudioPlayer) StudioPlayer.attach({videoId});
 }
 
 function maybeCloseVideo() {
@@ -499,6 +537,7 @@ function maybeCloseVideo() {
 }
 
 function closeVideo() {
+  if (window.StudioPlayer) StudioPlayer.detach();
   stopPoseLoop();
   const player = document.getElementById('videoPlayer');
   player.removeEventListener('play', startPoseLoop);
@@ -509,6 +548,7 @@ function closeVideo() {
   poseFrames = null;
   metricsData = null;
   metricsVisible = false;
+  resetMovement();
   document.getElementById('metricsPanel').classList.add('hidden');
   bodyFocusFilter = '';
   document.getElementById('bodyFocusSelect').value = '';
@@ -705,6 +745,26 @@ async function triggerAnalysis(videoId, sampleRate, resolution, personRoles, max
 }
 
 // Resume polling for any running analyses on page load
+// Deep link from other PASO pages: /studio?open=<videoId>&t=<seconds>[&a=..&b=..]
+(async function openFromLink() {
+  const q = new URLSearchParams(location.search);
+  const id = parseInt(q.get('open'), 10);
+  if (!id) return;
+  try {
+    const r = await fetch('/api/studio/videos/' + id);
+    if (!r.ok) return;
+    const v = await r.json();
+    await playVideo(v.id, v.url, v.title, v.has_pose);
+    const t = parseFloat(q.get('t')), a = parseFloat(q.get('a')), b = parseFloat(q.get('b'));
+    const player = document.getElementById('videoPlayer');
+    player.addEventListener('loadedmetadata', () => {
+      if (isFinite(a) && isFinite(b)) StudioPlayer.setRange(a, b);
+      if (isFinite(t)) player.currentTime = t;
+      else if (isFinite(a)) player.currentTime = a;
+    }, {once: true});
+  } catch (e) {}
+})();
+
 (function resumeRunningAnalyses() {
   document.querySelectorAll('.file-card[data-type="video"]').forEach(async (card) => {
     const videoId = card.dataset.id;
@@ -1010,6 +1070,7 @@ function drawCurrentPose() {
       }
     }
   }
+  if (movementData) drawMovementOverlays(ctx, studioProjector(offsetX, offsetY, w, h), currentTime);
 }
 
 document.addEventListener('keydown', function(e) {
@@ -1266,6 +1327,7 @@ function switchMetricsTab(tab, btn) {
   document.getElementById('metrics' + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.remove('hidden');
   if (tab === 'speed') drawSpeedGraph();
   if (tab === 'angles') updateAnglesGrid();
+  if (tab === 'movement') { if (movementData) drawMovementGraph(); else loadMovement(); }
 }
 
 function updateMetrics() {
@@ -1274,6 +1336,8 @@ function updateMetrics() {
   if (!speedTab.classList.contains('hidden')) drawSpeedPlayhead();
   const anglesTab = document.getElementById('metricsAngles');
   if (!anglesTab.classList.contains('hidden')) updateAnglesGrid();
+  const movementTab = document.getElementById('metricsMovement');
+  if (!movementTab.classList.contains('hidden')) drawMovementPlayhead();
 }
 
 // ── Speed Graph ─────────────────────────────────────────────────────────────
@@ -1418,6 +1482,74 @@ function updateAnglesGrid() {
   });
 
   grid.innerHTML = html;
+}
+
+// ── Movement intelligence (M1): shared panel in static/js/movement.js ─────────
+let movementLoading = false;
+
+window.MovementHost = {
+  time: () => document.getElementById('videoPlayer').currentTime,
+  duration: () => {
+    const d = document.getElementById('videoPlayer').duration;
+    if (d && isFinite(d)) return d;
+    const t = movementData && movementData.timeline.t;
+    return t && t.length ? t[t.length - 1] : 60;
+  },
+  seek: t => { const p = document.getElementById('videoPlayer'); p.currentTime = Math.max(0, t); drawCurrentPose(); drawMovementPlayhead(); },
+  colors: () => {
+    const rc = APP_CFG && APP_CFG.rendering && APP_CFG.rendering.colors || {};
+    return { lead: rc.lead || '#00ff88', follow: rc.follow || '#4da6ff',
+             idx: [rc.lead || '#00ff88', rc.follow || '#4da6ff', rc.person3 || '#cc66ff', rc.person4 || '#ffcc00'] };
+  },
+  onExport: llm => {
+    if (!currentVideoId) return;
+    const p = document.getElementById('videoPlayer');
+    const params = new URLSearchParams({ download: '1' });
+    if (p.videoWidth && p.videoHeight) params.set('aspect', (p.videoWidth / p.videoHeight).toFixed(4));
+    if (llm) params.set('format', 'llm');
+    window.location.href = '/api/videos/' + currentVideoId + '/movement?' + params.toString();
+  },
+  redraw: () => drawCurrentPose(),
+};
+
+async function loadMovement() {
+  if (movementData || movementLoading || !currentVideoId) return;
+  movementLoading = true;
+  const status = document.getElementById('movementStatus');
+  status.textContent = 'Analysing movement…';
+  const p = document.getElementById('videoPlayer');
+  const aspect = (p.videoWidth && p.videoHeight) ? (p.videoWidth / p.videoHeight).toFixed(4) : '';
+  const vid = currentVideoId;
+  try {
+    const r = await fetch('/api/videos/' + vid + '/movement' + (aspect ? '?aspect=' + aspect : ''));
+    if (vid !== currentVideoId) return;
+    if (!r.ok) { status.textContent = 'Movement analysis is not available for this video.'; return; }
+    status.textContent = '';
+    setMovementData(await r.json());
+  } catch (e) {
+    status.textContent = 'Could not load movement analysis.';
+  } finally {
+    movementLoading = false;
+  }
+}
+
+// Map (track id, keypoint, time) → canvas position using the loaded pose frames.
+function studioProjector(offsetX, offsetY, w, h) {
+  const VIS = cfg('rendering', 'visibility_threshold', 0.5);
+  return function (trackId, k, t) {
+    if (!poseFrames || !poseFrames.length) return null;
+    let lo = 0, hi = poseFrames.length - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (poseFrames[m].timestamp_sec < t) lo = m + 1; else hi = m; }
+    if (lo > 0 && Math.abs(poseFrames[lo - 1].timestamp_sec - t) < Math.abs(poseFrames[lo].timestamp_sec - t)) lo--;
+    const f = poseFrames[lo];
+    if (Math.abs(f.timestamp_sec - t) > 0.1) return null;
+    const person = (f.persons || []).find(p => String(p.person_id ?? p.track_id) === String(trackId));
+    if (!person) return null;
+    const kp = typeof person.keypoints === 'string' ? JSON.parse(person.keypoints) : person.keypoints;
+    const a = kp && (kp[k] || kp[String(k)]);
+    if (!a || a.visibility < VIS) return null;
+    return [offsetX + a.x * w, offsetY + a.y * h];
+  };
 }
 
 // ── Load More ──
