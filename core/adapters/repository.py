@@ -7,6 +7,7 @@ import threading
 import psycopg2
 import psycopg2.pool
 from pathlib import Path
+from contextvars import ContextVar
 _ADMIN_PATH = Path(__file__).parent / "db.json"
 
 
@@ -208,13 +209,19 @@ class BaseAdapter:
 
 # ── Request-scoped Repository ────────────────────────────────────────────────
 
+# Set per request by backend.deps.RequestRepoMiddleware: a list holding at most one
+# lazily opened Repository, closed when the request ends.
+_request_repo: ContextVar[list | None] = ContextVar("_request_repo", default=None)
+
+
 def get_repo() -> Repository:
-    try:
-        from flask import g, has_request_context
-        if has_request_context():
-            if "repo" not in g:
-                g.repo = Repository()
-            return g.repo
-    except ImportError:
-        pass
+    """Return the request-scoped Repository, creating it on first call.
+
+    Outside a request, a standalone Repository is returned (caller closes it).
+    """
+    slot = _request_repo.get()
+    if slot is not None:
+        if not slot:
+            slot.append(Repository())
+        return slot[0]
     return Repository()
