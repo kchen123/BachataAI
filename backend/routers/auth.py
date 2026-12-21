@@ -84,5 +84,6 @@ def update_account(body: AccountIn, request: Request, response: Response,
 def public_tiers():
     """Pricing tiers for the landing page (no login needed)."""
     tiers = TiersAdapter(get_repo()).select(order_by="id ASC")
-    return [{"id": t["id"], "name": t["name"], "month_rev": t.get("month_rev"), "year_rev": t.get("year_rev")}
+    return [{"id": t["id"], "name": t["name"], "month_rev": t.get("month_rev"), "year_rev": t.get("year_rev"),
+             "metadata": t.get("metadata") or {}}
             for t in tiers if t["name"] != "Admin"]

@@ -15,9 +15,9 @@ AI-powered Bachata dance video analysis platform. Upload dance videos, detect po
 
 | Layer | Technology |
 |-------|------------|
-| Backend | Flask (Python 3.11), Gunicorn |
+| Backend | FastAPI (Python 3.13), Uvicorn |
 | GPU Service | FastAPI microservice running YOLO26x-Pose (PyTorch + CUDA) |
-| Frontend | Jinja2 templates, vanilla JS, Three.js for 3D |
+| Frontend | React 19 + TypeScript (Vite), react-router, React Query, Three.js for 3D — same structure and design system as the Leumeah app |
 | Database | PostgreSQL (Google Cloud SQL) |
 | Storage | Google Cloud Storage (videos, pose data, model weights) |
 | Hosting | Google Cloud Run (serverless containers) |
@@ -26,56 +26,53 @@ AI-powered Bachata dance video analysis platform. Upload dance videos, detect po
 
 ```
 BachataAI/
-├── core/                        # Main Flask application
-│   ├── app.py                   # App factory, auth, DB migrations
-│   ├── adapters/                # Data layer (repository pattern)
-│   │   ├── repository.py        # DB connection pooling & generic ops
-│   │   ├── users.py             # User CRUD & auth
-│   │   ├── videos.py            # Video metadata
-│   │   ├── folders.py           # Folder hierarchy
-│   │   ├── analyses.py          # Pose analysis tracking
-│   │   ├── tiers.py             # Subscription tiers
-│   │   └── storage.py           # Google Cloud Storage helpers
-│   ├── api/                     # Flask Blueprint routes
-│   │   ├── auth.py              # Login / logout
-│   │   ├── videos.py            # Video browser UI + REST API
-│   │   ├── analysis.py          # Pose detection & matching API
-│   │   ├── admin.py             # Admin dashboard
-│   │   └── poc.py               # Proof-of-concept routes
+├── backend/                     # FastAPI app (HTTP layer)
+│   ├── main.py                  # App factory: middleware, routers, SPA
+│   ├── deps.py                  # Login / admin dependencies, per-request DB, CSRF guard
+│   ├── session.py               # Signed session cookie
+│   ├── spa.py                   # Serves frontend/dist with client-side routing fallback
+│   ├── helpers.py               # serialize(), error helpers, GPU service auth
+│   └── routers/                 # auth, videos (library), analysis, admin, poc
+├── frontend/                    # React app (Vite + TypeScript)
+│   └── src/
+│       ├── main.tsx             # Routes
+│       ├── layout/              # App shell (sidebar, top bar), account dialog
+│       ├── ui/                  # Shared UI kit (from Leumeah)
+│       ├── styles/              # Design tokens + base styles
+│       └── pages/               # Landing, Login, Studio, Control
+├── core/                        # Business logic and data access
+│   ├── adapters/                # Data layer (repository pattern, psycopg2)
+│   ├── startup.py               # Migrations + admin seed on server start
+│   ├── security.py              # Session secret / cookie flags
 │   ├── pose_features.py         # 14-dim feature vectors (joint angles + limb directions)
 │   ├── pose_matching.py         # DTW-based move search
 │   ├── pose_3d.py               # Perspective-corrected 3D pose features
-│   ├── classification.py        # Upper/lower/full body classifier
-│   ├── templates/               # Jinja2 HTML templates
-│   └── static/                  # CSS & JS assets
+│   └── classification.py        # Upper/lower/full body classifier
 ├── pose-service/                # GPU microservice (FastAPI)
-│   ├── server.py                # /detect and /analyze endpoints
-│   └── default_config.json      # YOLO model hyperparameters
 ├── migrations/                  # PostgreSQL schema (auto-run on startup)
-├── tests/                       # Pytest test suite
-├── default_app_config.json      # App-wide config (rendering, matching, analysis)
-├── requirements.txt             # Python dependencies
-├── Dockerfile                   # Docker image (Python 3.11)
+├── tests/                       # Pytest suite
+├── Dockerfile                   # Two-stage: build React, then Python app
 ├── dev.bat                      # Local dev startup
-└── deploy.bat                   # Cloud Run deployment
+└── deploy.bat                   # Cloud Run deployment (from a clean copy of HEAD)
 ```
 
 ## Data Flow
 
 ```
-Browser ─→ Upload Video ─→ Flask ─→ Google Cloud Storage
-        ─→ Trigger Analysis ─→ Flask ─→ GPU Service (FastAPI + YOLO)
+Browser ─→ Upload Video ─→ FastAPI ─→ Google Cloud Storage
+        ─→ Trigger Analysis ─→ FastAPI ─→ GPU Service (FastAPI + YOLO)
                                               ├─ Process video frames
                                               └─ Write pose JSON to GCS
-        ─→ Poll Progress ─→ Flask ─→ GCS progress file
-        ─→ View 3D / Search Moves ─→ Flask ─→ Feature extraction ─→ DTW matching
+        ─→ Poll Progress ─→ FastAPI ─→ GCS progress file
+        ─→ View 3D / Search Moves ─→ FastAPI ─→ Feature extraction ─→ DTW matching
 ```
 
 ## Getting Started
 
 ### Prerequisites
 
-- Python 3.11+
+- Python 3.13+
+- Node.js 24+
 - PostgreSQL
 - Google Cloud credentials (for GCS and Cloud SQL)
 - NVIDIA GPU + CUDA (for the pose service)
@@ -89,11 +86,14 @@ make install
 
 # Configure database credentials in core/adapters/db.json
 
-# Start the Flask app (runs on http://localhost:5002)
+# Build the React app and start FastAPI (http://localhost:8000)
 dev.bat
+
+# Optional, for hot reload of the React app: then open http://localhost:5173
+cd frontend && npm run dev
 ```
 
-Default login: `admin` / `admin`
+Tests: `make test` (pytest, no DB needed) and `make lint` (TypeScript + oxlint).
 
 ### Environment Variables
 
@@ -102,6 +102,7 @@ Default login: `admin` / `admin`
 | `POSE_SERVICE_URL` | URL of the GPU pose detection service |
 | `CLOUD_SQL_CONNECTION_NAME` | Cloud SQL instance connection string |
 | `DB_NAME`, `DB_USER`, `DB_PASS` | Database credentials |
+| `SECRET_KEY` | Signs the login cookie (required in Cloud Run; Secret Manager `bachata-secret-key`) |
 | `MODEL_BUCKET`, `MODEL_BLOB` | GCS location of the YOLO model weights |
 
 ### Deploy to Cloud Run

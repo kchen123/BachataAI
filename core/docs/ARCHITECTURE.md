@@ -3,16 +3,16 @@
 Three-layer design borrowed from PaperApp.
 
 ```
-App (Flask)
+App (FastAPI)
   └── API        — HTTP in, JSON out. Validates, delegates, returns.
-       └── Domain    — Business logic. Pure Python, no Flask.
+       └── Domain    — Business logic. Pure Python, no web framework.
             └── Adapter   — One class per DB table. CRUD + queries.
                  └── Repository — Generic SQL engine + connection pool.
 ```
 
 ## Repository
 
-Single class that wraps a pooled `psycopg2` connection. Provides generic `add`, `get`, `select`, `update`, `delete`, `execute` (raw SQL). Returns dicts. Request-scoped via `get_repo()` stored in Flask `g`.
+Single class that wraps a pooled `psycopg2` connection. Provides generic `add`, `get`, `select`, `update`, `delete`, `execute` (raw SQL). Returns dicts. Request-scoped via `get_repo()` (a ContextVar set per request by `backend/deps.py`).
 
 SQL lives in `.sql` files loaded by `load_sql(folder, name)` with caching.
 
@@ -35,7 +35,7 @@ All adapters re-exported from `adapters/__init__.py` for clean imports.
 
 ## Domain
 
-Pure functions. No Flask, no HTTP. Creates adapters via `ThingAdapter(get_repo())`, runs business logic, returns data.
+Pure functions. No web framework, no HTTP. Creates adapters via `ThingAdapter(get_repo())`, runs business logic, returns data.
 
 ```python
 def create_thing(name: str) -> dict:
@@ -47,7 +47,7 @@ def create_thing(name: str) -> dict:
 
 ## API
 
-Flask Blueprints. Handles HTTP concerns (request parsing, status codes, auth). Calls domain functions, returns `jsonify(...)`.
+FastAPI routers in `backend/routers/`. Handle HTTP concerns (request models, status codes, auth dependencies). Call domain functions and return dicts.
 
 ```python
 @bp.route("/things", methods=["POST"])
@@ -76,6 +76,6 @@ HTTP request
 ## Rules
 
 - **API** never touches the DB directly. Always goes through Domain.
-- **Domain** never imports Flask. Adapter + `get_repo()` only.
+- **Domain** never imports FastAPI. Adapter + `get_repo()` only.
 - **Adapter** never has business logic. Just maps to SQL.
 - One `Repository` per request, shared across all adapters.

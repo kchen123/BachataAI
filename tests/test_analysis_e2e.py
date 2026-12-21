@@ -1,7 +1,7 @@
 """E2E tests for pose analysis flow.
 
 Requires deployed services:
-- Flask app: https://bachataai-1001979371056.us-central1.run.app
+- Web app (FastAPI): https://bachataai-1001979371056.us-central1.run.app
 - GPU pose service: https://bachataai-pose-1001979371056.us-central1.run.app
 
 Run: pytest tests/test_analysis_e2e.py -v
@@ -21,8 +21,8 @@ FAST_SETTINGS = {"sample_every_n": 10, "resolution": 640}
 def session():
     """Logged-in session."""
     s = requests.Session()
-    resp = s.post(f"{BASE_URL}/login", data={"username": "admin", "password": "admin"}, allow_redirects=False)
-    assert resp.status_code in (302, 200), f"Login failed: {resp.status_code}"
+    resp = s.post(f"{BASE_URL}/api/auth/login", json={"username": "admin", "password": "admin"})
+    assert resp.status_code == 200, f"Login failed: {resp.status_code}"
     return s
 
 
