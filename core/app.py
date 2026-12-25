@@ -61,7 +61,7 @@ def _load_secret_key() -> str:
 # (new feature tables) are skipped until a release is approved: raise this number in
 # that release, or set PASO_APPLY_MIGRATIONS_THROUGH for a deliberate, approved run.
 # This protects production, because the local dev config also points at Cloud SQL.
-APPROVED_MIGRATIONS_THROUGH = 21
+APPROVED_MIGRATIONS_THROUGH = 29
 
 
 def _migration_number(path: Path) -> int | None:
