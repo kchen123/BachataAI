@@ -12,6 +12,15 @@ import './styles/base.css'
 const Landing = lazy(() => import('./pages/Landing'))
 const Studio = lazy(() => import('./pages/Studio'))
 const Control = lazy(() => import('./pages/Control'))
+const Compare = lazy(() => import('./pages/Compare'))
+const Musicality = lazy(() => import('./pages/Musicality'))
+const Coach = lazy(() => import('./pages/Coach'))
+const Repertoire = lazy(() => import('./pages/Repertoire'))
+const Arena = lazy(() => import('./pages/Arena'))
+const Pulse = lazy(() => import('./pages/Pulse'))
+const Progress = lazy(() => import('./pages/Progress'))
+const Academy = lazy(() => import('./pages/Academy'))
+const Testing = lazy(() => import('./pages/Testing'))
 
 try {
   document.documentElement.dataset.theme = localStorage.getItem('theme') === 'dark' ? 'dark' : 'light'
@@ -36,8 +45,17 @@ createRoot(document.getElementById('root')!).render(
               <Route element={<AppShell />}>
                 <Route path="/studio" element={<Studio />} />
                 <Route path="/folder/:folderId" element={<Studio />} />
+                <Route path="/studio/compare" element={<Compare />} />
+                <Route path="/musicality" element={<Musicality />} />
+                <Route path="/coach" element={<Coach />} />
+                <Route path="/repertoire" element={<Repertoire />} />
+                <Route path="/arena" element={<Arena />} />
+                <Route path="/pulse" element={<Pulse />} />
+                <Route path="/progress" element={<Progress />} />
+                <Route path="/academy" element={<Academy />} />
                 <Route element={<RequireAdmin />}>
                   <Route path="/control" element={<Control />} />
+                  <Route path="/testing" element={<Testing />} />
                 </Route>
               </Route>
             </Route>

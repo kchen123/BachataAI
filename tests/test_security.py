@@ -82,11 +82,9 @@ def db(monkeypatch):
 @pytest.fixture
 def app(db, monkeypatch):
     monkeypatch.delenv("K_SERVICE", raising=False)
-    monkeypatch.setenv("SECRET_KEY", "test-only-key")
-    from core.app import create_app
-    a = create_app(init_db=False)
-    a.config["TESTING"] = True
-    return a
+    from backend.main import create_app
+    from flask_compat import CompatApp
+    return CompatApp(create_app(run_startup=False))
 
 
 @pytest.fixture
@@ -288,7 +286,7 @@ def test_media_requires_login(app, video):
 def test_owner_gets_short_lived_signed_redirect(app, users, video):
     c = app.test_client()
     login(c, users["alice"])
-    with patch("core.api.media.signed_url", return_value="https://signed.example/v?sig=1") as sign:
+    with patch("core.adapters.storage.signed_url", return_value="https://signed.example/v?sig=1") as sign:
         r = c.get(f"/media/video/{video['id']}")
     assert r.status_code == 302
     assert r.headers["Location"] == "https://signed.example/v?sig=1"
@@ -299,7 +297,7 @@ def test_owner_gets_short_lived_signed_redirect(app, users, video):
 def test_thumbnail_goes_through_ownership_check(app, users, video):
     c = app.test_client()
     login(c, users["alice"])
-    with patch("core.api.media.signed_url", return_value="https://signed.example/t") as sign:
+    with patch("core.adapters.storage.signed_url", return_value="https://signed.example/t") as sign:
         assert c.get(f"/media/thumb/{video['id']}").status_code == 302
     sign.assert_called_once_with("thumbs/abc.jpg")
 
@@ -307,7 +305,7 @@ def test_thumbnail_goes_through_ownership_check(app, users, video):
 def test_other_user_cannot_get_media(app, users, video):
     c = app.test_client()
     login(c, users["bob"])
-    with patch("core.api.media.signed_url", return_value="https://signed.example/v") as sign:
+    with patch("core.adapters.storage.signed_url", return_value="https://signed.example/v") as sign:
         assert c.get(f"/media/video/{video['id']}").status_code == 404
         assert c.get(f"/media/thumb/{video['id']}").status_code == 404
     sign.assert_not_called()
@@ -316,7 +314,7 @@ def test_other_user_cannot_get_media(app, users, video):
 def test_admin_can_get_any_media(app, users, video):
     c = app.test_client()
     login(c, users["admin"])
-    with patch("core.api.media.signed_url", return_value="https://signed.example/v"):
+    with patch("core.adapters.storage.signed_url", return_value="https://signed.example/v"):
         assert c.get(f"/media/video/{video['id']}").status_code == 302
 
 
@@ -325,7 +323,7 @@ def test_anime_results_admin_only(app, users):
     login(c, users["alice"])
     assert c.get("/media/anime/abc123").status_code == 404
     login(c, users["admin"])
-    with patch("core.api.media.signed_url", return_value="https://signed.example/a") as sign:
+    with patch("core.adapters.storage.signed_url", return_value="https://signed.example/a") as sign:
         assert c.get("/media/anime/abc123").status_code == 302
     sign.assert_called_once_with("anime/abc123.mp4")
     assert c.get("/media/anime/..%2Fsecret").status_code == 404

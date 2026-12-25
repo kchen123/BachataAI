@@ -1,7 +1,10 @@
 // App frame: sidebar navigation, solid top bar, page area.
 // Pages put their tabs into the top bar with <TopbarSlot>.
 import { useQueryClient } from '@tanstack/react-query'
-import { LogOut, Moon, Settings, Sun, UserRound, Video } from 'lucide-react'
+import {
+  Activity, BookOpen, FlaskConical, GraduationCap, LogOut, MessageSquare, Moon, Music, Settings, Sun, TrendingUp, Trophy,
+  UserRound, Video,
+} from 'lucide-react'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { NavLink, Outlet, useNavigate, useSearchParams } from 'react-router-dom'
@@ -14,8 +17,26 @@ import './shell.css'
 type NavItem = { label: string; icon: ReactNode; to: string; admin?: boolean }
 
 const NAV: { section: string; items: NavItem[] }[] = [
-  { section: 'Dance', items: [{ label: 'Studio', icon: <Video />, to: '/studio' }] },
-  { section: 'Admin', items: [{ label: 'Control', icon: <Settings />, to: '/control', admin: true }] },
+  {
+    section: 'Dance',
+    items: [
+      { label: 'Studio', icon: <Video />, to: '/studio' },
+      { label: 'Musicality', icon: <Music />, to: '/musicality' },
+      { label: 'Coach', icon: <MessageSquare />, to: '/coach' },
+      { label: 'Repertoire', icon: <BookOpen />, to: '/repertoire' },
+      { label: 'Arena', icon: <Trophy />, to: '/arena' },
+      { label: 'Pulse', icon: <Activity />, to: '/pulse' },
+      { label: 'Progress', icon: <TrendingUp />, to: '/progress' },
+      { label: 'Academy', icon: <GraduationCap />, to: '/academy' },
+    ],
+  },
+  {
+    section: 'Admin',
+    items: [
+      { label: 'Control', icon: <Settings />, to: '/control', admin: true },
+      { label: 'Testing', icon: <FlaskConical />, to: '/testing', admin: true },
+    ],
+  },
 ]
 
 const read = (k: string) => {
