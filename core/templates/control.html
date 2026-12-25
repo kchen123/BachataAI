@@ -10,6 +10,7 @@
     <button class="control-tab" onclick="switchControlTab('aigc', this)">AIGC</button>
     <button class="control-tab" onclick="switchControlTab('pitch', this)">Pitch</button>
     <button class="control-tab" onclick="switchControlTab('3d', this)">3D</button>
+    <button class="control-tab" onclick="switchControlTab('lab', this)">Lab</button>
   </div>
 
   <div class="control-panel active" id="controlPanel-admin">
@@ -34,6 +35,10 @@
 
   <div class="control-panel" id="controlPanel-3d">
     {% include "_control_3d.html" %}
+  </div>
+
+  <div class="control-panel" id="controlPanel-lab">
+    {% include "_control_lab.html" %}
   </div>
 </div>
 {% endblock %}
@@ -1164,5 +1169,35 @@ async function runBackfill() {
     } catch (err) { showStatus('Error: ' + err.message); genBtn.disabled = false; }
   });
 })();
+</script>
+
+{# Lab scripts #}
+<script>
+(function() {
+  const sel = document.getElementById('labVideo');
+  if (!sel) return;
+  ANALYZED_VIDEOS.forEach(v => {
+    const opt = document.createElement('option');
+    opt.value = v.id;
+    opt.textContent = v.title || 'Video #' + v.id;
+    sel.appendChild(opt);
+  });
+})();
+
+function onLabVideoChange() {
+  const vid = document.getElementById('labVideo').value;
+  document.getElementById('labStep2').classList.toggle('hidden', !vid);
+  document.getElementById('labStep3').classList.add('hidden');
+  document.getElementById('labResults').innerHTML = '';
+  document.getElementById('labInfo').textContent = vid ? 'Video #' + vid : '';
+}
+
+async function runLab() {
+  const vid = document.getElementById('labVideo').value;
+  if (!vid) return;
+  const results = document.getElementById('labResults');
+  document.getElementById('labStep3').classList.remove('hidden');
+  results.textContent = 'TODO: implement feature for video #' + vid;
+}
 </script>
 {% endblock %}

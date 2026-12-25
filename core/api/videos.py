@@ -13,7 +13,8 @@ from core.adapters.users import UsersAdapter
 from core.adapters.analyses import AnalysesAdapter
 from core.adapters.storage import BUCKET_NAME, _get_client as _gcs_client, generate_thumbnail
 from core.adapters.tiers import TiersAdapter
-from core.api._helpers import serialize, uid
+from core.api._helpers import serialize, uid, public_user
+from core.api.media import media_view, _owned_video_or_404
 
 ALLOWED_EXTS = {".mp4", ".mov", ".avi", ".webm", ".mkv"}
 CONTENT_TYPES = {
@@ -24,6 +25,18 @@ CONTENT_TYPES = {
 
 def _current_user(repo) -> dict:
     return UsersAdapter(repo).get(uid())
+
+
+def _owned_folder_or_404(folder_id):
+    """Folder owned by the session user (admins may manage any); 404 otherwise. None passes."""
+    if folder_id is None:
+        return None
+    repo = get_repo()
+    folder = FoldersAdapter(repo).get(folder_id)
+    user = _current_user(repo)
+    if not folder or not user or (folder["user_id"] != user["id"] and user.get("role") != "admin"):
+        abort(404)
+    return folder
 
 
 videos_bp = Blueprint("videos", __name__)
@@ -52,7 +65,7 @@ def index():
     folders = fa.list_root(user_id)
     videos = va.list_unfiled(user_id, limit=PAGE_SIZE + 1, body_focus=body_focus)
     has_more = len(videos) > PAGE_SIZE
-    videos = videos[:PAGE_SIZE]
+    videos = [media_view(v) for v in videos[:PAGE_SIZE]]
     user = _current_user(repo)
     return render_template("videos.html",
                            folder=None, breadcrumbs=[],
@@ -73,7 +86,7 @@ def folder_view(folder_id):
     folders = fa.list_children(user_id, folder_id)
     videos = va.list_by_folder(user_id, folder_id, limit=PAGE_SIZE + 1, body_focus=body_focus)
     has_more = len(videos) > PAGE_SIZE
-    videos = videos[:PAGE_SIZE]
+    videos = [media_view(v) for v in videos[:PAGE_SIZE]]
     breadcrumbs = fa.get_breadcrumbs(folder_id)
     user = _current_user(repo)
     return render_template("videos.html",
@@ -97,7 +110,7 @@ def api_list_videos():
         videos = va.list_unfiled(user_id, limit=PAGE_SIZE + 1, offset=offset, body_focus=body_focus)
     has_more = len(videos) > PAGE_SIZE
     videos = videos[:PAGE_SIZE]
-    return jsonify({"videos": [serialize(v) for v in videos], "has_more": has_more})
+    return jsonify({"videos": [serialize(media_view(v)) for v in videos], "has_more": has_more})
 
 
 # ── Folder CRUD API ────────────────────────────────────────────────────────────
@@ -105,6 +118,7 @@ def api_list_videos():
 @videos_bp.route("/api/folders", methods=["POST"])
 def api_create_folder():
     body = request.get_json()
+    _owned_folder_or_404(body.get("parent_id"))
     repo = get_repo()
     folder = FoldersAdapter(repo).create(body["name"], uid(), body.get("parent_id"))
     return jsonify(serialize(folder)), 201
@@ -112,6 +126,7 @@ def api_create_folder():
 
 @videos_bp.route("/api/folders/<int:folder_id>", methods=["PATCH"])
 def api_rename_folder(folder_id):
+    _owned_folder_or_404(folder_id)
     body = request.get_json()
     repo = get_repo()
     folder = FoldersAdapter(repo).rename(folder_id, body["name"])
@@ -123,6 +138,8 @@ def api_rename_folder(folder_id):
 @videos_bp.route("/api/folders/<int:folder_id>/move", methods=["PATCH"])
 def api_move_folder(folder_id):
     body = request.get_json()
+    _owned_folder_or_404(folder_id)
+    _owned_folder_or_404(body.get("folder_id"))
     repo = get_repo()
     folder = FoldersAdapter(repo).move(folder_id, body.get("folder_id"))
     if not folder:
@@ -132,6 +149,7 @@ def api_move_folder(folder_id):
 
 @videos_bp.route("/api/folders/<int:folder_id>", methods=["DELETE"])
 def api_delete_folder(folder_id):
+    _owned_folder_or_404(folder_id)
     repo = get_repo()
     ok = FoldersAdapter(repo).delete(folder_id)
     if not ok:
@@ -144,6 +162,7 @@ def api_delete_folder(folder_id):
 @videos_bp.route("/api/videos", methods=["POST"])
 def api_create_video():
     body = request.get_json()
+    _owned_folder_or_404(body.get("folder_id"))
     repo = get_repo()
     video = VideosAdapter(repo).create(body["title"], uid(), body.get("folder_id"))
     return jsonify(serialize(video)), 201
@@ -153,6 +172,7 @@ def api_create_video():
 def api_get_upload_url():
     """Get a resumable upload URL for direct browser-to-GCS upload."""
     body = request.get_json()
+    _owned_folder_or_404(body.get("folder_id"))
     original_name = body.get("filename", "video.mp4")
     ext = os.path.splitext(original_name)[1].lower()
     if ext not in ALLOWED_EXTS:
@@ -202,6 +222,7 @@ def api_get_upload_url():
 
 @videos_bp.route("/api/videos/<int:video_id>", methods=["PATCH"])
 def api_rename_video(video_id):
+    _owned_video_or_404(video_id)
     body = request.get_json()
     repo = get_repo()
     video = VideosAdapter(repo).rename(video_id, body["title"])
@@ -213,6 +234,8 @@ def api_rename_video(video_id):
 @videos_bp.route("/api/videos/<int:video_id>/move", methods=["PATCH"])
 def api_move_video(video_id):
     body = request.get_json()
+    _owned_video_or_404(video_id)
+    _owned_folder_or_404(body.get("folder_id"))
     repo = get_repo()
     video = VideosAdapter(repo).move(video_id, body.get("folder_id"))
     if not video:
@@ -222,6 +245,7 @@ def api_move_video(video_id):
 
 @videos_bp.route("/api/videos/<int:video_id>", methods=["DELETE"])
 def api_delete_video(video_id):
+    _owned_video_or_404(video_id)
     repo = get_repo()
     video = VideosAdapter(repo).get(video_id)
     if not video:
@@ -254,6 +278,7 @@ def api_delete_video(video_id):
 @videos_bp.route("/api/videos/<int:video_id>/thumbnail", methods=["POST"])
 def api_generate_thumbnail(video_id):
     """Generate a thumbnail for a single video."""
+    _owned_video_or_404(video_id)
     repo = get_repo()
     video = VideosAdapter(repo).get(video_id)
     if not video or not video.get("gcs_url"):
@@ -261,7 +286,7 @@ def api_generate_thumbnail(video_id):
     thumb_url = generate_thumbnail(video["gcs_url"])
     if thumb_url:
         repo.update("bachata.videos", video_id, {"thumbnail_url": thumb_url})
-        return jsonify({"thumbnail_url": thumb_url})
+        return jsonify({"thumbnail_url": f"/media/thumb/{video_id}"})
     return jsonify({"error": "failed"}), 500
 
 
@@ -283,11 +308,12 @@ def api_get_app_config():
 def api_update_account():
     body = request.get_json()
     repo = get_repo()
-    allowed = {"username", "display_name", "email", "role"}
+    # Self-service may never change role (privilege escalation). Roles change only via admin API.
+    allowed = {"username", "display_name", "email"}
     data = {k: v for k, v in body.items() if k in allowed and v}
     if not data:
         return jsonify({"error": "bad request"}), 400
     user = UsersAdapter(repo).update_profile(uid(), data)
     if user:
         session["username"] = user["username"]
-    return jsonify(serialize(user)) if user else ("", 404)
+    return jsonify(public_user(user)) if user else ("", 404)

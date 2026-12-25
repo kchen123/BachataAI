@@ -45,3 +45,8 @@ mobile/.expo/
 mobile/dist/
 mobile/android/
 mobile/ios/
+
+# M1 benchmark: local clips and results (may contain personal data)
+benchmarks/clips/
+benchmarks/results/
+.offline_lab/

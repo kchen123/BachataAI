@@ -22,7 +22,8 @@ from core.adapters.repository import get_repo
 from core.adapters.analyses import AnalysesAdapter
 from core.adapters.videos import VideosAdapter
 from core.adapters.storage import BUCKET_NAME, _get_client as _gcs
-from core.api._helpers import uid, pose_auth_headers, POSE_SERVICE_URL
+from core.api._helpers import uid, pose_auth_headers, POSE_SERVICE_URL, require_admin
+from core.api.media import media_view, _owned_video_or_404
 
 analysis_bp = Blueprint("analysis", __name__)
 
@@ -99,6 +100,7 @@ def _sync_db_if_done(video_id):
 @analysis_bp.route("/api/videos/<int:video_id>/detect", methods=["POST"])
 def api_detect_first_frame(video_id):
     """Quick detection of persons in the first frame — for labeling before analysis."""
+    _owned_video_or_404(video_id)
     repo = get_repo()
     video = VideosAdapter(repo).get(video_id)
     if not video:
@@ -123,6 +125,7 @@ def api_detect_first_frame(video_id):
 
 @analysis_bp.route("/api/videos/<int:video_id>/analyze", methods=["POST"])
 def api_run_analysis(video_id):
+    _owned_video_or_404(video_id)
     repo = get_repo()
     video = VideosAdapter(repo).get(video_id)
     if not video:
@@ -192,6 +195,7 @@ def api_run_analysis(video_id):
 
 @analysis_bp.route("/api/videos/<int:video_id>/analyze", methods=["DELETE"])
 def api_cancel_analysis(video_id):
+    _owned_video_or_404(video_id)
     # Write separate cancel flag file — GPU checks this every 200 frames
     try:
         blob = _gcs().bucket(BUCKET_NAME).blob(f"cancel/{video_id}")
@@ -213,6 +217,7 @@ def api_cancel_analysis(video_id):
 
 @analysis_bp.route("/api/videos/<int:video_id>/progress", methods=["GET"])
 def api_get_progress(video_id):
+    _owned_video_or_404(video_id)
     # GCS is the single source of truth for progress
     prog = _read_progress(video_id)
 
@@ -245,6 +250,7 @@ def api_get_progress(video_id):
 @analysis_bp.route("/api/videos/<int:video_id>/pose-data", methods=["GET"])
 def api_get_pose_data(video_id):
     """Stream pose data from GCS."""
+    _owned_video_or_404(video_id)
     # Sync DB first
     _sync_db_if_done(video_id)
 
@@ -281,6 +287,7 @@ def api_get_pose_data(video_id):
 
 @analysis_bp.route("/api/videos/<int:video_id>/role-labels", methods=["GET"])
 def api_get_role_labels(video_id):
+    _owned_video_or_404(video_id)
     repo = get_repo()
     video = VideosAdapter(repo).get(video_id)
     if not video:
@@ -299,6 +306,8 @@ def api_get_role_labels(video_id):
 
 @analysis_bp.route("/api/admin/jobs", methods=["GET"])
 def api_list_jobs():
+    if require_admin() is not None:
+        return jsonify({"error": "forbidden"}), 403
     repo = get_repo()
     analyses = AnalysesAdapter(repo).select(order_by="id DESC")
     result = []
@@ -328,6 +337,8 @@ def api_list_jobs():
 
 @analysis_bp.route("/api/admin/jobs/<int:analysis_id>", methods=["DELETE"])
 def api_delete_job(analysis_id):
+    if require_admin() is not None:
+        return jsonify({"error": "forbidden"}), 403
     repo = get_repo()
     aa = AnalysesAdapter(repo)
     analysis = aa.get(analysis_id)
@@ -344,6 +355,8 @@ def api_delete_job(analysis_id):
 
 @analysis_bp.route("/api/admin/jobs/cleanup", methods=["POST"])
 def api_cleanup_jobs():
+    if require_admin() is not None:
+        return jsonify({"error": "forbidden"}), 403
     repo = get_repo()
     aa = AnalysesAdapter(repo)
     stuck = aa.select(status="running")
@@ -369,9 +382,7 @@ def api_cleanup_jobs():
 def api_compute_features(video_id):
     """Compute pose feature vectors for move matching."""
     repo = get_repo()
-    video = VideosAdapter(repo).get(video_id)
-    if not video:
-        return jsonify({"error": "video not found"}), 404
+    video = _owned_video_or_404(video_id)
     if not video.get("has_pose"):
         return jsonify({"error": "no pose data — run analysis first"}), 400
 
@@ -400,11 +411,13 @@ def api_compute_features(video_id):
 
 @analysis_bp.route("/api/videos/<int:video_id>/find-similar", methods=["POST"])
 def api_find_similar(video_id):
-    """Find similar move segments across other videos."""
+    """Find similar move segments across other videos.
+
+    Users search only their own library; admins (Control page) search all videos.
+    """
     repo = get_repo()
-    video = VideosAdapter(repo).get(video_id)
-    if not video:
-        return jsonify({"error": "video not found"}), 404
+    video = _owned_video_or_404(video_id)
+    is_admin = require_admin() is None
 
     body = request.get_json(silent=True) or {}
     start_sec = body.get("start_sec")
@@ -424,7 +437,8 @@ def api_find_similar(video_id):
         return jsonify({"error": "no features — compute features first"}), 400
 
     # Find candidate videos (all with features, excluding query video)
-    all_videos = VideosAdapter(repo).select(has_features=True)
+    scope = {} if is_admin else {"user_id": uid()}
+    all_videos = VideosAdapter(repo).select(has_features=True, **scope)
     candidate_ids = [v["id"] for v in all_videos if v["id"] != video_id]
 
     if not candidate_ids:
@@ -446,8 +460,9 @@ def api_find_similar(video_id):
         v = VideosAdapter(repo).get(m["video_id"])
         if v:
             m["title"] = v.get("title", "")
-            m["thumbnail_url"] = v.get("thumbnail_url", "")
-            m["gcs_url"] = v.get("gcs_url", "")
+            mv = media_view(v)
+            m["thumbnail_url"] = mv.get("thumbnail_url") or ""
+            m["gcs_url"] = mv.get("gcs_url") or ""
 
     return jsonify({"matches": matches}), 200
 
@@ -455,6 +470,8 @@ def api_find_similar(video_id):
 @analysis_bp.route("/api/admin/compute-all-features", methods=["POST"])
 def api_compute_all_features():
     """Backfill: compute features for all analyzed videos missing them."""
+    if require_admin() is not None:
+        return jsonify({"error": "forbidden"}), 403
     repo = get_repo()
     videos = VideosAdapter(repo).select(has_pose=True)
     computed = 0

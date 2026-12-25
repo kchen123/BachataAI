@@ -18,7 +18,6 @@ class UsersAdapter(BaseAdapter):
         data = {
             "username": username,
             "password_hash": generate_password_hash(password),
-            "password_plain": password,
             "display_name": display_name or username,
             "role": role,
         }
@@ -28,6 +27,11 @@ class UsersAdapter(BaseAdapter):
 
     def update_profile(self, user_id: int, data: dict) -> dict | None:
         return self.update(user_id, **data)
+
+    def set_password(self, user_id: int, password: str) -> dict | None:
+        """Store only a hash; clear any legacy plaintext copy."""
+        return self.update(user_id, password_hash=generate_password_hash(password),
+                           password_plain=None)
 
     def verify(self, username: str, password: str) -> dict | None:
         user = self.get_by_username(username)

@@ -1,0 +1,39 @@
+<div class="analysis-container">
+
+  <!-- Step 1: Pick a video -->
+  <div class="analysis-step">
+    <div class="step-badge analysis-step-num">1</div>
+    <div class="analysis-step-body">
+      <label class="analysis-label">Select a video</label>
+      <select id="labVideo" onchange="onLabVideoChange()">
+        <option value="">Choose...</option>
+      </select>
+      <span class="analysis-status" id="labStatus"></span>
+    </div>
+  </div>
+
+  <!-- Step 2: Feature workspace (shown after video picked) -->
+  <div class="analysis-step hidden" id="labStep2">
+    <div class="step-badge analysis-step-num">2</div>
+    <div class="analysis-step-body" style="flex:1;min-width:0">
+      <label class="analysis-label">Workspace</label>
+      <div id="labWorkspace">
+        <p style="color:var(--text-muted);font-size:13px">Build your new feature here.</p>
+      </div>
+      <div class="analysis-range-info">
+        <span id="labInfo"></span>
+        <button class="btn btn-sm btn-accent" id="labRunBtn" onclick="runLab()">Run</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 3: Results -->
+  <div class="analysis-step hidden" id="labStep3">
+    <div class="step-badge analysis-step-num">3</div>
+    <div class="analysis-step-body" style="flex:1;min-width:0">
+      <label class="analysis-label">Results</label>
+      <div id="labResults"></div>
+    </div>
+  </div>
+
+</div>

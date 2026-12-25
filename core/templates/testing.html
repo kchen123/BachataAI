@@ -1,0 +1,499 @@
+{% extends "base.html" %}
+{% block title %}Testing{% endblock %}
+
+{% block content %}
+<div class="control-wrapper">
+  <h2>Testing</h2>
+  <p style="color:var(--text-muted);font-size:13px;margin-bottom:10px">
+    Movement intelligence lab. Try the engine on <b>synthetic</b> dancers with known answers, or on an
+    <b>authorised</b> real clip's pose file. Nothing here touches production storage or the database.
+  </p>
+
+  <div class="testing-dark">
+    <div class="movement-controls">
+      <button class="metrics-tab active" id="modeDemoBtn" onclick="setLabMode('demo')">Synthetic demo</button>
+      <button class="metrics-tab" id="modeImportBtn" onclick="setLabMode('import')">Real clip (import)</button>
+    </div>
+
+    <!-- Synthetic demo controls -->
+    <div id="demoControls" class="movement-controls">
+      <select class="pose-ctrl-select" id="demoScenario" title="Scenario"></select>
+      <label class="pose-ctrl-item" title="Music tempo">BPM <input type="number" id="pBpm" min="80" max="180" step="5" value="130" class="testing-num"></label>
+      <label class="pose-ctrl-item" title="Landmark noise in pixels at 1080p">Noise px <input type="number" id="pNoise" min="0" max="10" step="0.5" value="1.5" class="testing-num"></label>
+      <label class="pose-ctrl-item" title="Fraction of landmarks randomly missing">Missing <input type="number" id="pMissing" min="0" max="0.5" step="0.05" value="0" class="testing-num"></label>
+      <label class="pose-ctrl-item" title="Follow starts this many seconds after the lead">Follow delay s <input type="number" id="pDelay" min="0" max="0.5" step="0.05" value="0" class="testing-num"></label>
+      <label class="pose-ctrl-item" title="Follow height relative to lead">Height ratio <input type="number" id="pHeight" min="0.7" max="1.3" step="0.05" value="0.93" class="testing-num"></label>
+      <label class="pose-ctrl-item" title="Hide the follow for 1 s"><input type="checkbox" id="pOcclusion"><span>Occlusion</span></label>
+      <button class="pose-ctrl-btn" onclick="runDemo()">Generate &amp; analyse</button>
+    </div>
+
+    <!-- Real clip import controls -->
+    <div id="importControls" class="hidden">
+      <div class="movement-controls">
+        <label class="pose-ctrl-item" title="Pose JSON exported from Studio (/api/videos/&lt;id&gt;/pose-data)">Pose JSON <input type="file" id="impPose" accept=".json,application/json"></label>
+        <label class="pose-ctrl-item" title="Optional: the matching local video. It is played in your browser only and never uploaded.">Video (optional) <input type="file" id="impVideo" accept="video/*"></label>
+        <label class="pose-ctrl-item" title="Width / height; filled in from the video if given">Aspect <input type="number" id="impAspect" step="0.0001" placeholder="1.7778" class="testing-num"></label>
+      </div>
+      <div class="movement-controls">
+        <label class="pose-ctrl-item"><input type="checkbox" id="impAuthorised"><span>I am authorised to use this footage (no scraped or quarantined content)</span></label>
+        <button class="pose-ctrl-btn" onclick="runImport()">Analyse</button>
+        <span class="angles-label" id="impStatus"></span>
+      </div>
+    </div>
+
+    <div class="angles-label testing-synthetic-banner hidden" id="syntheticBanner"></div>
+
+    <!-- Stage -->
+    <div class="testing-stage" id="labStage">
+      <video id="labVideo" class="hidden" playsinline muted></video>
+      <canvas id="labCanvas"></canvas>
+    </div>
+    <div class="movement-controls">
+      <button class="pose-ctrl-btn" id="labPlay" onclick="labToggle()">Play</button>
+      <input type="range" id="labScrub" min="0" max="1000" value="0" style="flex:1" oninput="labSeekFrac(this.value / 1000)">
+      <span class="angles-label" id="labTime">0:00.00</span>
+      <select class="pose-ctrl-select" id="labRate" title="Playback speed">
+        <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option>
+      </select>
+    </div>
+
+    <!-- Movement panel (shared with Studio) -->
+    <div id="metricsMovement">
+      <div class="movement-controls">
+        <select class="pose-ctrl-select" id="movementDancer" onchange="drawMovementGraph(); renderMovementEvents()" title="Dancer"></select>
+        <select class="pose-ctrl-select" id="movementMetric" onchange="drawMovementGraph(); renderMovementEvents()" title="Metric"></select>
+        <label class="pose-ctrl-item"><input type="checkbox" id="ovFeet" onchange="setMovementOverlay('feet', this.checked)"><span>Feet trail</span></label>
+        <label class="pose-ctrl-item"><input type="checkbox" id="ovHip" onchange="setMovementOverlay('hip', this.checked)"><span>Hip path</span></label>
+        <label class="pose-ctrl-item"><input type="checkbox" id="ovEvents" checked onchange="setMovementOverlay('events', this.checked)"><span>Event labels</span></label>
+        <label class="pose-ctrl-item" title="Show the ground-truth events (synthetic) or your annotations under the graph"><input type="checkbox" id="ovTruth" checked onchange="drawTruthStrip()"><span>Truth</span></label>
+        <span class="angles-label" id="movementReadout"></span>
+        <span style="flex:1"></span>
+        <button class="pose-ctrl-btn" onclick="MovementHost.onExport(false)">Export</button>
+        <button class="pose-ctrl-btn" onclick="MovementHost.onExport(true)">Export AI</button>
+      </div>
+      <div class="angles-label" id="movementStatus"></div>
+      <canvas id="movementCanvas"></canvas>
+      <canvas id="truthCanvas" height="16" title="Truth: ground-truth events (synthetic) or your annotations"></canvas>
+      <div class="movement-controls" style="margin-top:6px">
+        <span class="angles-label">Events</span>
+        <select class="pose-ctrl-select" id="movementEventFilter" onchange="renderMovementEvents()">
+          <option value="all">All</option><option value="step">Steps</option><option value="tap">Taps</option>
+          <option value="pivot">Pivots</option><option value="turn">Turns</option><option value="pause">Pauses</option>
+          <option value="segment_boundary">Segments</option>
+        </select>
+        <span class="angles-label">click an event to jump to it</span>
+      </div>
+      <div class="movement-event-list" id="movementEvents"></div>
+    </div>
+
+    <!-- Accuracy vs ground truth / annotations -->
+    <div id="accuracyBox" class="metrics-angles-grid"></div>
+
+    <!-- Annotation tool (real clips) -->
+    <div id="annotateBox" class="hidden">
+      <div class="angles-person-label" style="color:rgba(255,255,255,0.85);margin-top:8px">Ground-truth annotation</div>
+      <div class="movement-controls">
+        <select class="pose-ctrl-select" id="annDancer" title="Dancer"></select>
+        <button class="pose-ctrl-btn" onclick="annotate('steps')" title="Shortcut: S">Step (S)</button>
+        <button class="pose-ctrl-btn" onclick="annotate('taps')" title="Shortcut: T">Tap (T)</button>
+        <select class="pose-ctrl-select" id="annTurnDir"><option value="right">turn right</option><option value="left">turn left</option></select>
+        <select class="pose-ctrl-select" id="annTurnRot"><option value="360">360°</option><option value="720">720°</option><option value="180">180°</option></select>
+        <button class="pose-ctrl-btn" id="annTurnBtn" onclick="annotateTurn()" title="Shortcut: R — press at turn start, again at turn end">Turn start (R)</button>
+        <button class="pose-ctrl-btn" onclick="runImport(true)">Score vs annotations</button>
+      </div>
+      <div class="movement-event-list" id="annList"></div>
+      <div class="movement-controls">
+        <input type="text" id="annName" placeholder="clip name e.g. founders_basic_01" class="testing-text">
+        <input type="text" id="annDesc" placeholder="description (who, where, what)" class="testing-text" style="flex:1">
+        <button class="pose-ctrl-btn" onclick="downloadMeta()">Download meta.json</button>
+        <button class="pose-ctrl-btn" onclick="saveBenchmarkClip()" title="Writes benchmarks/clips/&lt;name&gt;.* (local development only)">Save to local benchmark</button>
+        <span class="angles-label" id="annStatus"></span>
+      </div>
+    </div>
+
+    <div class="metrics-angles-grid" id="movementSummary"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/movement.js') }}"></script>
+<script>
+const SKELETON = [[0,1],[0,2],[1,3],[2,4],[5,6],[5,7],[7,9],[6,8],[8,10],[5,11],[6,12],[11,12],[11,13],[13,15],[12,14],[14,16]];
+const COLORS = { lead: '#00ff88', follow: '#4da6ff', idx: ['#00ff88', '#4da6ff', '#cc66ff', '#ffcc00'] };
+const lab = { mode: 'demo', pose: null, frames: [], duration: 0, aspect: 16 / 9, t: 0, playing: false, last: null,
+              synthetic: false, truth: [], llm: null, analysis: null, video: null, rawPose: null,
+              ann: { dancers: [] }, turnStart: null };
+
+// ── host for the shared movement panel ─────────────────────────────────────
+window.MovementHost = {
+  time: () => lab.video ? lab.video.currentTime : lab.t,
+  duration: () => lab.duration || 1,
+  seek: t => { labSeek(t); },
+  colors: () => COLORS,
+  onExport: llm => {
+    if (!lab.analysis) return;
+    const data = llm ? lab.llm : lab.analysis;
+    const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (lab.synthetic ? 'paso_movement_synthetic_' : 'paso_movement_import_') + (llm ? 'llm' : 'full') + '.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  },
+  redraw: () => labDraw(),
+};
+
+function setLabMode(mode) {
+  lab.mode = mode;
+  document.getElementById('modeDemoBtn').classList.toggle('active', mode === 'demo');
+  document.getElementById('modeImportBtn').classList.toggle('active', mode === 'import');
+  document.getElementById('demoControls').classList.toggle('hidden', mode !== 'demo');
+  document.getElementById('importControls').classList.toggle('hidden', mode !== 'import');
+  document.getElementById('annotateBox').classList.toggle('hidden', mode !== 'import' || !lab.analysis || lab.synthetic);
+}
+
+// ── synthetic demo ──────────────────────────────────────────────────────────
+async function loadScenarios() {
+  const r = await fetch('/api/testing/movement/scenarios');
+  if (!r.ok) return;
+  const d = await r.json();
+  document.getElementById('demoScenario').innerHTML = d.scenarios.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+}
+
+async function runDemo() {
+  const st = document.getElementById('movementStatus');
+  st.textContent = 'Generating synthetic dancers and analysing…';
+  const params = {
+    bpm: +document.getElementById('pBpm').value, noise_px: +document.getElementById('pNoise').value,
+    missing: +document.getElementById('pMissing').value, follow_delay: +document.getElementById('pDelay').value,
+    height_ratio: +document.getElementById('pHeight').value, occlusion: document.getElementById('pOcclusion').checked,
+  };
+  const r = await fetch('/api/testing/movement/demo', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ scenario: document.getElementById('demoScenario').value, params }) });
+  if (!r.ok) { st.textContent = 'Demo failed (' + r.status + ').'; return; }
+  const d = await r.json();
+  clearVideo();
+  loadIntoLab(d.pose, d.analysis, d.aspect, true, d.llm);
+  lab.truth = d.ground_truth.events;
+  const banner = document.getElementById('syntheticBanner');
+  banner.textContent = d.label + ' — scenario: ' + d.scenario_name + ', ' + d.params.bpm + ' BPM.';
+  banner.classList.remove('hidden');
+  renderAccuracy(d.ground_truth.accuracy, d.ground_truth.note, 'Detected vs synthetic ground truth');
+  drawTruthStrip();
+}
+
+// ── real clip import ────────────────────────────────────────────────────────
+function readFileText(file) {
+  return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsText(file); });
+}
+
+function clearVideo() {
+  const v = document.getElementById('labVideo');
+  if (lab.video) { v.pause(); URL.revokeObjectURL(v.src); v.removeAttribute('src'); }
+  v.classList.add('hidden');
+  lab.video = null;
+}
+
+async function runImport(rescoreOnly) {
+  const st = document.getElementById('impStatus');
+  if (!document.getElementById('impAuthorised').checked) { st.textContent = 'Please confirm you are authorised to use this footage.'; return; }
+  if (!rescoreOnly) {
+    const pf = document.getElementById('impPose').files[0];
+    if (!pf) { st.textContent = 'Choose a pose JSON file.'; return; }
+    try { lab.rawPose = JSON.parse(await readFileText(pf)); } catch (e) { st.textContent = 'That file is not valid JSON.'; return; }
+    lab.ann = { dancers: [] };
+    lab.turnStart = null;
+    const vf = document.getElementById('impVideo').files[0];
+    clearVideo();
+    if (vf) {
+      const v = document.getElementById('labVideo');
+      v.src = URL.createObjectURL(vf);
+      v.classList.remove('hidden');
+      lab.video = v;
+      await new Promise(res => { v.onloadedmetadata = res; v.onerror = res; });
+      if (v.videoWidth && v.videoHeight) document.getElementById('impAspect').value = (v.videoWidth / v.videoHeight).toFixed(4);
+    }
+  }
+  if (!lab.rawPose) { st.textContent = 'Analyse a pose file first.'; return; }
+  st.textContent = 'Analysing…';
+  const aspect = parseFloat(document.getElementById('impAspect').value) || null;
+  const hasAnn = lab.ann.dancers.some(d => d && (d.steps.length || d.taps.length || d.turns.length));
+  const r = await fetch('/api/testing/movement/analyse', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pose: lab.rawPose, aspect, annotations: hasAnn ? lab.ann : null }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { st.textContent = d.error || ('Analysis failed (' + r.status + ').'); return; }
+  st.textContent = aspect ? '' : 'Aspect ratio unknown — angles may be distorted; add the video or enter the aspect.';
+  const t = MovementHost.time();
+  loadIntoLab(lab.rawPose, d.analysis, aspect || 16 / 9, false, d.llm);
+  document.getElementById('syntheticBanner').classList.add('hidden');
+  if (d.accuracy_vs_annotations) renderAccuracy(d.accuracy_vs_annotations, d.accuracy_note, 'Detected vs your annotations');
+  else document.getElementById('accuracyBox').innerHTML = '<div class="angles-label">Add annotations below, then “Score vs annotations” to measure accuracy on this clip.</div>';
+  const ds = document.getElementById('annDancer');
+  ds.innerHTML = d.analysis.dancers.map(x => `<option value="${x.index}">${x.role || 'Dancer ' + (x.index + 1)}</option>`).join('');
+  syncTruthFromAnnotations();
+  if (rescoreOnly) labSeek(t);
+  setLabMode('import');
+}
+
+// ── annotations ─────────────────────────────────────────────────────────────
+function annDancer() {
+  const i = +document.getElementById('annDancer').value || 0;
+  while (lab.ann.dancers.length <= i) lab.ann.dancers.push({ steps: [], taps: [], turns: [] });
+  return lab.ann.dancers[i];
+}
+
+function annotate(kind) {
+  if (!lab.analysis || lab.synthetic) return;
+  annDancer()[kind].push(+MovementHost.time().toFixed(3));
+  annDancer()[kind].sort((a, b) => a - b);
+  syncTruthFromAnnotations();
+}
+
+function annotateTurn() {
+  if (!lab.analysis || lab.synthetic) return;
+  const now = +MovementHost.time().toFixed(3);
+  const btn = document.getElementById('annTurnBtn');
+  if (lab.turnStart === null) { lab.turnStart = now; btn.textContent = 'Turn end (R)'; return; }
+  const [a, b] = [Math.min(lab.turnStart, now), Math.max(lab.turnStart, now)];
+  annDancer().turns.push({ t: a, t_end: b, direction: document.getElementById('annTurnDir').value,
+                           rotation_deg: +document.getElementById('annTurnRot').value });
+  lab.turnStart = null;
+  btn.textContent = 'Turn start (R)';
+  syncTruthFromAnnotations();
+}
+
+function removeAnnotation(di, kind, i) {
+  lab.ann.dancers[di][kind].splice(i, 1);
+  syncTruthFromAnnotations();
+}
+
+function syncTruthFromAnnotations() {
+  lab.truth = [];
+  const rows = [];
+  lab.ann.dancers.forEach((d, di) => {
+    if (!d) return;
+    ['steps', 'taps'].forEach(kind => d[kind].forEach((t, i) => {
+      lab.truth.push({ type: kind.slice(0, -1), t, dancer: di });
+      rows.push([t, `<div class="angles-cell movement-event" onclick="MovementHost.seek(${t})"><span class="angles-label">${fmtTime(t)}</span><span>Dancer ${di + 1}</span><span class="angles-value">${kind.slice(0, -1)}</span><span class="angles-label" onclick="event.stopPropagation(); removeAnnotation(${di}, '${kind}', ${i})">✕</span></div>`]);
+    }));
+    d.turns.forEach((x, i) => {
+      lab.truth.push({ type: 'turn', t: x.t, t_end: x.t_end, dancer: di });
+      rows.push([x.t, `<div class="angles-cell movement-event" onclick="MovementHost.seek(${x.t})"><span class="angles-label">${fmtTime(x.t)}–${fmtTime(x.t_end)}</span><span>Dancer ${di + 1}</span><span class="angles-value">turn ${x.direction} ${x.rotation_deg}°</span><span class="angles-label" onclick="event.stopPropagation(); removeAnnotation(${di}, 'turns', ${i})">✕</span></div>`]);
+    });
+  });
+  rows.sort((a, b) => a[0] - b[0]);
+  document.getElementById('annList').innerHTML = rows.map(r => r[1]).join('') ||
+    '<div class="angles-label" style="padding:4px">No annotations yet. Pause on each foot landing and press S (step) or T (tap); press R at the start and end of each turn.</div>';
+  drawTruthStrip();
+}
+
+function buildMeta() {
+  const aspect = parseFloat(document.getElementById('impAspect').value) || null;
+  return { authorised: document.getElementById('impAuthorised').checked, aspect,
+           description: document.getElementById('annDesc').value || '', source: 'Testing page import',
+           annotations: lab.ann.dancers.some(d => d && (d.steps.length || d.taps.length || d.turns.length)) ? lab.ann : undefined };
+}
+
+function downloadMeta() {
+  const name = document.getElementById('annName').value || 'clip';
+  const blob = new Blob([JSON.stringify(buildMeta(), null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name + '.meta.json'; a.click();
+}
+
+async function saveBenchmarkClip() {
+  const st = document.getElementById('annStatus');
+  const name = document.getElementById('annName').value.trim();
+  const r = await fetch('/api/testing/movement/benchmark-clip', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, pose: lab.rawPose, meta: buildMeta() }) });
+  const d = await r.json().catch(() => ({}));
+  st.textContent = r.ok ? 'Saved: ' + d.saved.join(', ') : (d.error || 'Save failed.');
+}
+
+document.addEventListener('keydown', e => {
+  if (lab.mode !== 'import' || !lab.analysis || lab.synthetic) return;
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+  const k = e.key.toLowerCase();
+  if (k === 's') annotate('steps');
+  else if (k === 't') annotate('taps');
+  else if (k === 'r') annotateTurn();
+  else if (k === ' ') { e.preventDefault(); labToggle(); }
+  else return;
+});
+
+// ── accuracy & truth strip ──────────────────────────────────────────────────
+function renderAccuracy(acc, note, title) {
+  const box = document.getElementById('accuracyBox');
+  const pr = x => x && x.n_true !== undefined ? `${x.precision ?? '--'} / ${x.recall ?? '--'} <span class="angles-label">(${x.n_detected} found, ${x.n_true} true)</span>` : '--';
+  let html = `<div class="angles-person"><div class="angles-person-label" style="color:rgba(255,255,255,0.85)">${title} — precision / recall, ±120 ms</div><div class="angles-grid-inner">`;
+  Object.entries(acc || {}).forEach(([k, a]) => {
+    const d = lab.analysis.dancers[+k.replace('dancer', '')];
+    const col = d ? dancerColor(d) : '#fff';
+    const name = d ? dancerName(d) : k;
+    const cells = [['Steps', pr(a.steps)], ['Steps outside turns', pr(a.steps_outside_turns)], ['Taps', pr(a.taps)],
+      ['Turns found', a.turns ? `${a.turns.matched}/${a.turns.n_true} (direction ok ${a.turns.direction_correct}, rotation ok ${a.turns.rotation_correct})` : '--']];
+    if (a.weight_proxy_corr !== undefined) cells.push(['Weight-shift estimate vs truth (r)', a.weight_proxy_corr ?? '--']);
+    if (a.elbow_angle_mae_deg !== undefined) cells.push(['Elbow angle error', (a.elbow_angle_mae_deg ?? '--') + '°']);
+    cells.forEach(([l, v]) => { html += `<div class="angles-cell"><span class="angles-label" style="color:${col}">${name} · ${l}</span><span class="angles-value">${v}</span></div>`; });
+  });
+  html += `</div><div class="angles-label" style="font-size:10px;margin-top:4px">${note || ''}</div></div>`;
+  box.innerHTML = html;
+}
+
+function drawTruthStrip() {
+  const c = document.getElementById('truthCanvas');
+  c.width = Math.max(200, c.parentElement.clientWidth - 16);
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  if (!lab.analysis || !document.getElementById('ovTruth').checked || !movementGraphGeom) return;
+  const X = movementGraphGeom.X;
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.font = '9px monospace';
+  ctx.fillText('truth', 4, 11);
+  lab.truth.forEach(e => {
+    const d = lab.analysis.dancers[e.dancer];
+    ctx.fillStyle = d ? dancerColor(d) : '#fff';
+    if (e.type === 'turn' || e.type === 'pause') {
+      ctx.globalAlpha = 0.35;
+      ctx.fillRect(X(e.t), 3, Math.max(2, X(e.t_end) - X(e.t)), 10);
+      ctx.globalAlpha = 1;
+    } else if (e.type === 'step') {
+      ctx.fillRect(X(e.t) - 1, 2, 2, 12);
+    } else {
+      ctx.beginPath(); ctx.arc(X(e.t), 8, 2, 0, Math.PI * 2); ctx.fill();
+    }
+  });
+}
+
+// ── stage: playback & drawing ───────────────────────────────────────────────
+function loadIntoLab(pose, analysis, aspect, synthetic, llm) {
+  lab.pose = pose;
+  lab.frames = pose.frames || [];
+  lab.aspect = aspect || 16 / 9;
+  lab.synthetic = synthetic;
+  lab.analysis = analysis;
+  lab.llm = llm;
+  const ts = lab.frames.map(f => f.timestamp_sec);
+  lab.duration = lab.video && isFinite(lab.video.duration) ? lab.video.duration : (ts.length ? ts[ts.length - 1] : 1);
+  lab.t = 0;
+  resetMovement();
+  setMovementData(analysis);
+  drawTruthStrip();
+  labSeek(0);
+}
+
+function frameAt(t) {
+  const f = lab.frames;
+  if (!f.length) return null;
+  let lo = 0, hi = f.length - 1;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (f[m].timestamp_sec < t) lo = m + 1; else hi = m; }
+  if (lo > 0 && Math.abs(f[lo - 1].timestamp_sec - t) < Math.abs(f[lo].timestamp_sec - t)) lo--;
+  return Math.abs(f[lo].timestamp_sec - t) <= 0.1 ? f[lo] : null;
+}
+
+function kpOf(person) {
+  return typeof person.keypoints === 'string' ? JSON.parse(person.keypoints) : (person.keypoints || {});
+}
+
+function personColor(p, idx) {
+  if (p.label === 'lead') return COLORS.lead;
+  if (p.label === 'follow') return COLORS.follow;
+  const d = lab.analysis && lab.analysis.dancers.find(x => String(x.track_id) === String(p.person_id));
+  return d ? dancerColor(d) : COLORS.idx[idx] || '#fff';
+}
+
+function labDraw() {
+  const stage = document.getElementById('labStage');
+  const c = document.getElementById('labCanvas');
+  const W = stage.clientWidth, H = Math.round(W / lab.aspect);
+  stage.style.height = H + 'px';
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  if (!lab.video) {
+    ctx.fillStyle = '#1b1b26'; ctx.fillRect(0, 0, W, H);
+    if (lab.synthetic) {
+      ctx.fillStyle = '#26303d'; ctx.fillRect(0, H * 0.93, W, H * 0.07);
+    }
+  }
+  const t = MovementHost.time();
+  const f = frameAt(t);
+  const VIS = 0.3;
+  if (f) {
+    (f.persons || []).forEach((p, idx) => {
+      const kp = kpOf(p);
+      const col = personColor(p, idx);
+      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2.5;
+      SKELETON.forEach(([a, b]) => {
+        const A = kp[a] || kp[String(a)], B = kp[b] || kp[String(b)];
+        if (!A || !B || A.visibility < VIS || B.visibility < VIS) return;
+        ctx.globalAlpha = Math.min(A.visibility, B.visibility);
+        ctx.beginPath(); ctx.moveTo(A.x * W, A.y * H); ctx.lineTo(B.x * W, B.y * H); ctx.stroke();
+      });
+      ctx.globalAlpha = 1;
+      for (let i = 0; i < 17; i++) {
+        const P = kp[i] || kp[String(i)];
+        if (!P || P.visibility < VIS) continue;
+        ctx.beginPath(); ctx.arc(P.x * W, P.y * H, 3, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+  }
+  drawMovementOverlays(ctx, (trackId, k, tt) => {
+    const fr = frameAt(tt);
+    if (!fr) return null;
+    const p = (fr.persons || []).find(x => String(x.person_id) === String(trackId));
+    if (!p) return null;
+    const P = kpOf(p)[k] || kpOf(p)[String(k)];
+    return P && P.visibility >= VIS ? [P.x * W, P.y * H] : null;
+  }, t);
+  if (lab.synthetic) {
+    ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(255,200,0,0.9)';
+    ctx.fillText('SYNTHETIC DEMO DATA', 10, 20);
+  }
+  document.getElementById('labTime').textContent = fmtTime(t) + ' / ' + fmtTime(lab.duration);
+  document.getElementById('labScrub').value = Math.round(1000 * t / (lab.duration || 1));
+  drawMovementPlayhead();
+}
+
+function labSeek(t) {
+  t = Math.max(0, Math.min(lab.duration, t));
+  if (lab.video) lab.video.currentTime = t; else lab.t = t;
+  labDraw();
+}
+function labSeekFrac(f) { labSeek(f * lab.duration); }
+
+function labToggle() {
+  if (!lab.analysis) return;
+  lab.playing = !lab.playing;
+  document.getElementById('labPlay').textContent = lab.playing ? 'Pause' : 'Play';
+  if (lab.video) { lab.video.playbackRate = +document.getElementById('labRate').value; lab.playing ? lab.video.play() : lab.video.pause(); }
+  lab.last = null;
+  if (lab.playing) requestAnimationFrame(labTick);
+}
+
+function labTick(now) {
+  if (!lab.playing) return;
+  if (!lab.video) {
+    if (lab.last !== null) lab.t += (now - lab.last) / 1000 * +document.getElementById('labRate').value;
+    if (lab.t >= lab.duration) lab.t = 0;
+  }
+  lab.last = now;
+  labDraw();
+  requestAnimationFrame(labTick);
+}
+
+window.addEventListener('resize', () => { if (lab.analysis) { drawMovementGraph(); drawTruthStrip(); labDraw(); } });
+loadScenarios().then(async () => {
+  const q = new URLSearchParams(location.search);   // e.g. ?autodemo=1&scenario=single_turn&t=4.6&overlays=feet,hip
+  if (!q.get('autodemo')) return;
+  if (q.get('scenario')) document.getElementById('demoScenario').value = q.get('scenario');
+  await runDemo();
+  (q.get('overlays') || '').split(',').filter(Boolean).forEach(o => {
+    const el = document.getElementById('ov' + o.charAt(0).toUpperCase() + o.slice(1));
+    if (el) { el.checked = true; setMovementOverlay(o, true); }
+  });
+  if (q.get('t')) labSeek(parseFloat(q.get('t')));
+});
+</script>
+{% endblock %}
