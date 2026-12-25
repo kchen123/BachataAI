@@ -4,7 +4,7 @@
   column-gap: var(--sp-2);
   height: 100%;
   padding: var(--sp-2) 0 var(--sp-2) var(--sp-2);
-  background: var(--page);
+  background: transparent;
 }
 .shell--collapsed {
   grid-template-columns: var(--sidebar-w-collapsed) 1fr;

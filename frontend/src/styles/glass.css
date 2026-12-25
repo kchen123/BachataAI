@@ -1,0 +1,25 @@
+/* Liquid Glass: frosted panels over the page gradient (tokens.css holds the colours).
+   Floating layers (dialogs, menus, toasts) use the near-opaque --surface-solid so text stays
+   readable over video and busy content. */
+.sidebar,
+.topbar,
+.card,
+.toolbar,
+.entry-card {
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  box-shadow: var(--glass-shadow), var(--glass-inset);
+}
+
+.modal,
+.menu,
+.toast {
+  background: var(--surface-solid);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+}
+
+/* Sticky table headers sit over scrolling rows: keep them opaque. */
+.table th {
+  background: var(--surface-solid);
+}
