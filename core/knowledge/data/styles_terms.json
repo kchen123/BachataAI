@@ -1,0 +1,16 @@
+{
+  "version": "paso.kb.styles.v1",
+  "entries": [
+    {"key": "style.dominican", "category": "style", "title": "Dominican bachata", "summary": "The social style from the Dominican Republic: playful footwork, open and closed positions, close to the music's roots.", "points": ["Fast footwork (zapateo) and syncopations.", "Relaxed, grounded body; less choreography, more improvisation."], "tags": ["style"]},
+    {"key": "style.sensual", "category": "style", "title": "Bachata sensual", "summary": "A style that developed in Spain in the 2000s, focused on body movement, waves, connection and fluid turns.", "points": ["Lots of isolations and partnered waves.", "Closer connection; safety matters for dips and head movement."], "tags": ["style"]},
+    {"key": "style.moderna", "category": "style", "title": "Bachata moderna", "summary": "A modern social style mixing the basic with turn patterns and handwork influenced by salsa.", "points": ["Cross-body leads, wraps and multiple turns.", "Clear lead–follow patterns."], "tags": ["style"]},
+    {"key": "term.lead", "category": "term", "title": "Lead", "summary": "The partner who initiates movement and patterns through connection.", "points": [], "tags": ["role"]},
+    {"key": "term.follow", "category": "term", "title": "Follow", "summary": "The partner who interprets and responds to the lead, adding their own styling.", "points": [], "tags": ["role"]},
+    {"key": "term.jack_and_jill", "category": "term", "title": "Jack & Jill", "summary": "A competition where partners and songs are drawn at random, so dancers improvise with unknown partners to unknown music.", "points": ["Judges look at timing, connection, musicality and presentation.", "Practise with PASO Arena."], "tags": ["competition"]},
+    {"key": "term.requinto", "category": "term", "title": "Requinto", "summary": "The lead guitar in bachata, playing the melodic riffs.", "points": [], "tags": ["music"]},
+    {"key": "term.guira", "category": "term", "title": "Güira", "summary": "A metal scraper percussion instrument that keeps the beat, stronger in the mambo.", "points": [], "tags": ["music"]},
+    {"key": "term.martillo", "category": "term", "title": "Martillo", "summary": "The 'hammer' bongo pattern played in the verses.", "points": [], "tags": ["music"]},
+    {"key": "term.shine", "category": "term", "title": "Shine", "summary": "Individual footwork or styling while partners are apart.", "points": [], "tags": ["styling"]},
+    {"key": "term.styling", "category": "term", "title": "Styling", "summary": "Personal additions such as arm lines, hip accents or hair movement, added on top of the lead.", "points": [], "tags": ["styling"]}
+  ]
+}

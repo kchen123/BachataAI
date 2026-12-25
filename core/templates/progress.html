@@ -1,0 +1,260 @@
+{% extends "base.html" %}
+{% block title %}My Progress{% endblock %}
+
+{% block content %}
+<div class="control-wrapper">
+  <div class="control-tabs">
+    <button class="control-tab active" onclick="Prog.tab('overview', this)">Overview</button>
+    <button class="control-tab" onclick="Prog.tab('practice', this)">Practice log</button>
+    <button class="control-tab" onclick="Prog.tab('goals', this)">Goals</button>
+    <button class="control-tab" onclick="Prog.tab('videos', this)">Videos</button>
+  </div>
+
+  <!-- ── Overview ─────────────────────────────────────────── -->
+  <div class="control-panel active" id="panel-overview">
+    <div class="px-page">
+      <div class="px-row">
+        <p class="px-intro" style="flex:1">Your skills over time, measured from your analysed videos (and their songs, once Musicality has analysed them).
+          Scores are <span class="px-estimate">estimates</span> with stated formulas (hover a bar). Compare yourself with your own earlier sessions.</p>
+        <label class="px-small">I dance as
+          <select id="role" class="px-input" onchange="Prog.setRole(this.value)">
+            <option value="">dancer 1 (default)</option><option value="lead">lead</option><option value="follow">follow</option>
+          </select></label>
+        <button class="btn btn-sm btn-accent" id="syncBtn" onclick="Prog.sync()">Sync my videos</button>
+      </div>
+      <div class="px-muted" id="syncMsg"></div>
+      <div class="px-stats" id="tiles"></div>
+      <div class="px-grid-2">
+        <div class="admin-section">
+          <div class="admin-section-header"><h3 id="latestTitle">Latest profile</h3></div>
+          <div class="px-body" id="latest"><div class="px-empty">Loading…</div></div>
+        </div>
+        <div class="admin-section">
+          <div class="admin-section-header"><h3>Trend</h3>
+            <select id="trendSkill" class="px-input" onchange="Prog.drawTrend()"></select></div>
+          <div class="px-body">
+            <canvas id="trendChart" class="px-chart"></canvas>
+            <div class="px-small" id="trendText"></div>
+          </div>
+        </div>
+      </div>
+      <div class="admin-section">
+        <div class="admin-section-header"><h3>All skills</h3></div>
+        <table class="app-table" id="skillTable"></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Practice ─────────────────────────────────────────── -->
+  <div class="control-panel" id="panel-practice">
+    <div class="px-page">
+      <div class="px-stats" id="pTiles"></div>
+      <div class="admin-section">
+        <div class="admin-section-header"><h3>Last 12 weeks</h3><span class="px-muted">minutes per day</span></div>
+        <div class="px-body"><canvas id="heat" class="px-chart" style="height:120px"></canvas></div>
+      </div>
+      <div class="admin-section">
+        <div class="admin-section-header"><h3>Log practice</h3><span class="px-muted" id="pMsg"></span></div>
+        <div class="px-body">
+          <div class="px-form">
+            <label class="admin-field"><span>Date</span><input type="date" id="pDate"></label>
+            <label class="admin-field"><span>Minutes</span><input type="number" id="pMin" min="1" max="600" value="30"></label>
+            <label class="admin-field"><span>Focus</span><select id="pFocus"><option value="">General</option>
+              {% for k, v in skill_labels.items() %}<option value="{{ v }}">{{ v }}</option>{% endfor %}</select></label>
+            <label class="admin-field"><span>Video (optional)</span><select id="pVideo"><option value="">None</option></select></label>
+            <label class="admin-field wide"><span>Notes</span><textarea id="pNotes" class="px-textarea" maxlength="2000"></textarea></label>
+          </div>
+          <div class="px-row" style="margin-top:8px"><button class="btn btn-sm btn-accent" onclick="Prog.logPractice()">Save</button></div>
+        </div>
+      </div>
+      <div class="admin-section">
+        <div class="admin-section-header"><h3>History</h3></div>
+        <table class="app-table" id="pTable"></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Goals ────────────────────────────────────────────── -->
+  <div class="control-panel" id="panel-goals">
+    <div class="px-page">
+      <div class="admin-section">
+        <div class="admin-section-header"><h3>New goal</h3><span class="px-muted" id="gMsg"></span></div>
+        <div class="px-body">
+          <div class="px-form">
+            <label class="admin-field"><span>Skill</span><select id="gSkill">
+              {% for k, v in skill_labels.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+            <label class="admin-field"><span>Target score (1–100)</span><input type="number" id="gTarget" min="1" max="100" value="70"></label>
+            <label class="admin-field"><span>By (optional)</span><input type="date" id="gDeadline"></label>
+            <label class="admin-field"><span>Note</span><input type="text" id="gNote" maxlength="500"></label>
+          </div>
+          <div class="px-row" style="margin-top:8px"><button class="btn btn-sm btn-accent" onclick="Prog.addGoal()">Add goal</button></div>
+        </div>
+      </div>
+      <div class="px-grid" id="goals"></div>
+    </div>
+  </div>
+
+  <!-- ── Videos ───────────────────────────────────────────── -->
+  <div class="control-panel" id="panel-videos">
+    <div class="px-page">
+      <p class="px-intro">Each analysed video contributes one point per skill. If the video has two dancers, choose which one is you.</p>
+      <div class="admin-section"><table class="app-table" id="vTable"></table></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const Prog = (() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const DIR = {up: '<span class="px-pill green">↑ improving</span>', down: '<span class="px-pill red">↓ dropping</span>', steady: '<span class="px-pill">→ steady</span>'};
+  let ov = null, role = localStorage.getItem('pasoRole') || '';
+  $('role').value = role;
+  const q = () => role ? '?role=' + role : '';
+  const json = (url, opts) => fetch(url, opts).then(async r => ({ok: r.ok, data: await r.json().catch(() => ({}))}));
+  const post = (url, method, body) => json(url, {method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body || {})});
+
+  function tab(name, btn) {
+    document.querySelectorAll('.control-tab').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.control-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
+    if (name === 'practice') loadPractice();
+    if (name === 'videos') loadVideos();
+    if (name === 'goals') renderGoals();
+  }
+  function setRole(v) { role = v; localStorage.setItem('pasoRole', v); load(); }
+
+  async function load() {
+    const {ok, data} = await json('/api/progress/overview' + q());
+    if (!ok) return;
+    ov = data;
+    const p = data.practice, lt = data.latest;
+    $('tiles').innerHTML = [[data.videos_tracked, 'videos tracked'], [lt && lt.profile.overall != null ? lt.profile.overall : '–', 'latest overall'],
+      [p.streak_days, 'day streak'], [p.this_week_minutes, 'minutes this week'], [data.goals.filter(g => g.computed_status === 'active').length, 'active goals']]
+      .map(([v, l]) => `<div class="admin-stat-card"><div class="admin-stat-value">${v}</div><div class="admin-stat-label">${l}</div></div>`).join('');
+    if (!lt) {
+      $('latest').innerHTML = '<div class="px-empty">No analysed videos tracked yet. Analyse a video in Studio (and its song in Musicality), then press <b>Sync my videos</b>.</div>';
+    } else {
+      $('latestTitle').innerHTML = 'Latest: ' + esc(lt.title || ('video #' + lt.video_id)) + ' <span class="px-estimate">estimate</span>';
+      $('latest').innerHTML = Object.entries(lt.profile.skills).map(([k, s]) => {
+        const label = data.skills.find(x => x.key === k).label;
+        if (!s.available) return `<div class="px-row px-small" style="margin:4px 0"><span style="width:110px">${label}</span><span class="px-muted">${esc(s.basis)}</span></div>`;
+        return `<div class="px-row px-small" style="margin:4px 0" title="${esc(s.basis)}${s.value != null ? ' · measured: ' + esc(Array.isArray(s.value) ? s.value.join(', ') : s.value) + ' ' + esc(s.unit || '') : ''}">
+          <span style="width:110px">${label}</span><div class="px-bar" style="flex:1"><span style="width:${s.score}%"></span></div><b style="width:36px;text-align:right">${Math.round(s.score)}</b>
+          ${s.reliability && s.reliability !== 'ok' ? `<span class="px-pill amber">${esc(s.reliability)}</span>` : ''}</div>`;
+      }).join('') + `<p class="px-muted" style="margin-top:8px">${esc(lt.profile.note)} <a href="/studio?open=${lt.video_id}">Open the video</a></p>`;
+    }
+    const sel = $('trendSkill'), keep = sel.value;
+    sel.innerHTML = data.skills.map(s => `<option value="${s.key}">${s.label}</option>`).join('');
+    sel.value = keep || (data.skills.find(s => s.trend.n) || data.skills[0]).key;
+    drawTrend();
+    $('skillTable').innerHTML = '<tr><th>Skill</th><th>Videos</th><th>First</th><th>Latest</th><th>Best</th><th>Per 30 days</th><th>Direction</th></tr>' +
+      data.skills.map(s => { const t = s.trend; return `<tr class="px-clickable" onclick="Prog.pick('${s.key}')"><td class="name-col">${s.label}</td><td>${t.n}</td>
+        <td>${t.first ?? '–'}</td><td>${t.latest ?? '–'}</td><td>${t.best ?? '–'}</td><td>${t.per_30_days ?? '–'}</td><td>${t.direction ? DIR[t.direction] : '<span class="px-muted">needs 2+ videos</span>'}</td></tr>`; }).join('');
+    renderGoals();
+  }
+  function pick(k) { $('trendSkill').value = k; drawTrend(); $('trendChart').scrollIntoView({behavior: 'smooth', block: 'center'}); }
+  function drawTrend() {
+    if (!ov) return;
+    const s = ov.skills.find(x => x.key === $('trendSkill').value), pts = s.series, c = $('trendChart');
+    const w = c.clientWidth, h = c.clientHeight; c.width = w; c.height = h;
+    const ctx = c.getContext('2d'); ctx.clearRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(0,0,0,0.08)'; ctx.fillStyle = '#8a8d9c'; ctx.font = '10px sans-serif';
+    [0, 50, 100].forEach(v => { const y = h - 18 - v / 100 * (h - 30); ctx.beginPath(); ctx.moveTo(28, y); ctx.lineTo(w, y); ctx.stroke(); ctx.fillText(v, 4, y + 3); });
+    if (!pts.length) { ctx.fillText('No data for this skill yet', w / 2 - 60, h / 2); $('trendText').textContent = ''; return; }
+    const X = i => 36 + (pts.length === 1 ? (w - 50) / 2 : i / (pts.length - 1) * (w - 50)), Y = v => h - 18 - v / 100 * (h - 30);
+    ctx.strokeStyle = '#ff8800'; ctx.lineWidth = 2; ctx.beginPath();
+    pts.forEach((p, i) => i ? ctx.lineTo(X(i), Y(p.score)) : ctx.moveTo(X(i), Y(p.score))); ctx.stroke();
+    ctx.fillStyle = '#ff8800'; pts.forEach((p, i) => { ctx.beginPath(); ctx.arc(X(i), Y(p.score), 3, 0, 7); ctx.fill(); });
+    ctx.fillStyle = '#8a8d9c'; ctx.fillText(pts[0].date, 30, h - 3); if (pts.length > 1) ctx.fillText(pts[pts.length - 1].date, w - 64, h - 3);
+    const t = s.trend;
+    $('trendText').innerHTML = t.n < 2 ? 'One video so far: the trend appears after your next analysed video.'
+      : `From ${t.first} to ${t.latest} over ${t.n} videos (${t.per_30_days > 0 ? '+' : ''}${t.per_30_days ?? 0} per 30 days). ${DIR[t.direction] || ''}`;
+  }
+  async function sync() {
+    $('syncBtn').disabled = true; $('syncMsg').textContent = 'Measuring your analysed videos (up to 30 at a time; each can take a few seconds)…';
+    const {ok, data} = await post('/api/progress/sync', 'POST');
+    $('syncBtn').disabled = false;
+    if (!ok) { $('syncMsg').textContent = data.error || 'Sync failed.'; return; }
+    $('syncMsg').textContent = `${data.videos_with_pose} analysed videos: ${data.captured.length} measured now, ${data.up_to_date} already up to date` +
+      (data.failed.length ? `, ${data.failed.length} could not be measured` : '') + (data.remaining ? `, ${data.remaining} left (press again)` : '') + '.';
+    load();
+  }
+
+  // Practice
+  async function loadPractice() {
+    if (!$('pDate').value) $('pDate').value = new Date().toISOString().slice(0, 10);
+    if ($('pVideo').options.length === 1) {
+      const lib = await json('/api/studio/library');
+      if (lib.ok) $('pVideo').innerHTML += lib.data.videos.map(v => `<option value="${v.id}">#${v.id} ${esc(v.title)}</option>`).join('');
+    }
+    const {ok, data} = await json('/api/progress/practice');
+    if (!ok) return;
+    const st = data.stats;
+    $('pTiles').innerHTML = [[st.streak_days, 'day streak'], [st.this_week_minutes, 'minutes this week'], [st.days_practised, 'days practised'], [Math.round(st.total_minutes / 60 * 10) / 10, 'hours total']]
+      .map(([v, l]) => `<div class="admin-stat-card"><div class="admin-stat-value">${v}</div><div class="admin-stat-label">${l}</div></div>`).join('');
+    drawHeat(st.heatmap);
+    $('pTable').innerHTML = '<tr><th>Date</th><th>Minutes</th><th>Focus</th><th>Notes</th><th>Video</th><th class="actions-col"></th></tr>' +
+      (data.sessions.length ? data.sessions.map(s => `<tr><td>${esc(s.practiced_on)}</td><td>${s.minutes}</td><td>${esc(s.focus || '')}</td><td class="name-col">${esc(s.notes || '')}</td>
+        <td>${s.video_id ? `<a href="/studio?open=${s.video_id}">#${s.video_id}</a>` : ''}</td><td class="actions-col"><span class="px-clickable" onclick="Prog.delPractice(${s.id})">✕</span></td></tr>`).join('')
+        : '<tr><td colspan="6" class="empty-row">Nothing logged yet.</td></tr>');
+  }
+  function drawHeat(days) {
+    const c = $('heat'), w = c.clientWidth, h = c.clientHeight; c.width = w; c.height = h;
+    const ctx = c.getContext('2d'), weeks = Math.ceil(days.length / 7), cell = Math.min((w - 30) / weeks, (h - 10) / 7) - 2;
+    const mx = Math.max(30, ...days.map(d => d.minutes));
+    ctx.fillStyle = '#8a8d9c'; ctx.font = '9px sans-serif'; ['M', 'W', 'F'].forEach((l, i) => ctx.fillText(l, 2, 10 + (i * 2) * (cell + 2) + cell / 2));
+    days.forEach((d, i) => {
+      const x = 20 + Math.floor(i / 7) * (cell + 2), y = 2 + (i % 7) * (cell + 2);
+      ctx.fillStyle = d.minutes ? `rgba(255,136,0,${0.25 + 0.75 * Math.min(1, d.minutes / mx)})` : 'rgba(120,120,120,0.12)';
+      ctx.fillRect(x, y, cell, cell);
+    });
+  }
+  async function logPractice() {
+    const body = {practiced_on: $('pDate').value, minutes: +$('pMin').value, focus: $('pFocus').value, notes: $('pNotes').value, video_id: $('pVideo').value || null};
+    const {ok, data} = await post('/api/progress/practice', 'POST', body);
+    $('pMsg').textContent = ok ? 'Saved.' : (data.error || 'Could not save.');
+    if (ok) { $('pNotes').value = ''; loadPractice(); load(); }
+  }
+  async function delPractice(id) { if (confirm('Delete this practice entry?')) { await fetch('/api/progress/practice/' + id, {method: 'DELETE'}); loadPractice(); load(); } }
+
+  // Goals
+  function renderGoals() {
+    if (!ov) return;
+    const ST = {active: '', achieved: '<span class="px-pill green">achieved</span>', overdue: '<span class="px-pill red">overdue</span>', dropped: '<span class="px-pill">dropped</span>'};
+    $('goals').innerHTML = ov.goals.length ? ov.goals.map(g => `<div class="px-card">
+      <h4>${esc(g.skill_label)} → ${g.target} ${ST[g.computed_status] || ''}</h4>
+      <div class="px-bar green"><span style="width:${g.progress_pct || 0}%"></span></div>
+      <div class="px-small">Latest ${g.latest ?? '–'} · started at ${g.baseline ?? '–'} · ${g.progress_pct ?? 0}% of the way
+        ${g.deadline ? ` · by ${esc(g.deadline)}${g.days_left != null ? ' (' + g.days_left + ' days)' : ''}` : ''}</div>
+      ${g.note ? `<div class="px-muted">${esc(g.note)}</div>` : ''}
+      <div class="px-row"><button class="btn btn-sm" onclick="Prog.goalStatus(${g.id}, '${g.status === 'dropped' ? 'active' : 'dropped'}')">${g.status === 'dropped' ? 'Reactivate' : 'Drop'}</button>
+        <button class="btn btn-sm" onclick="Prog.delGoal(${g.id})">Delete</button></div></div>`).join('')
+      : '<div class="px-empty">No goals yet. Pick a skill to work on and a target score.</div>';
+  }
+  async function addGoal() {
+    const {ok, data} = await post('/api/progress/goals', 'POST', {skill_key: $('gSkill').value, target: +$('gTarget').value, deadline: $('gDeadline').value || null, note: $('gNote').value});
+    $('gMsg').textContent = ok ? 'Added.' : (data.error || 'Could not add.');
+    if (ok) load();
+  }
+  async function goalStatus(id, status) { await post('/api/progress/goals/' + id, 'PATCH', {status}); load(); }
+  async function delGoal(id) { if (confirm('Delete this goal?')) { await fetch('/api/progress/goals/' + id, {method: 'DELETE'}); load(); } }
+
+  // Videos
+  async function loadVideos() {
+    const {ok, data} = await json('/api/progress/videos' + q());
+    if (!ok) return;
+    $('vTable').innerHTML = '<tr><th>Video</th><th>Date</th><th>Song analysed</th><th>Overall</th><th>Which dancer is you</th></tr>' +
+      (data.videos.length ? data.videos.map(v => `<tr><td class="name-col"><a href="/studio?open=${v.video_id}">${esc(v.title || '#' + v.video_id)}</a></td>
+        <td>${esc((v.date || '').slice(0, 10))}</td><td>${v.music_used ? 'yes' : '<a href="/musicality">analyse</a>'}</td><td>${v.overall ?? '–'}</td>
+        <td>${v.dancers > 1 ? `<select class="px-input" onchange="Prog.setDancer(${v.video_id}, this.value)">${Array.from({length: v.dancers}, (_, i) => `<option value="${i}" ${i === v.dancer ? 'selected' : ''}>Dancer ${i + 1}</option>`).join('')}</select>` : 'Dancer 1'}</td></tr>`).join('')
+        : '<tr><td colspan="5" class="empty-row">No tracked videos. Use Sync my videos on the Overview.</td></tr>');
+  }
+  async function setDancer(vid, d) { await post('/api/progress/videos/' + vid, 'PATCH', {dancer: +d}); load(); }
+
+  load();
+  return {tab, setRole, sync, drawTrend, pick, logPractice, delPractice, addGoal, goalStatus, delGoal, setDancer};
+})();
+</script>
+{% endblock %}

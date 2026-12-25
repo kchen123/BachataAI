@@ -1,0 +1,198 @@
+{
+  "key": "bachata-foundations",
+  "version": "paso.academy.bachata-foundations.v1",
+  "title": "Bachata Foundations",
+  "level": "beginner",
+  "summary": "From your first basic to dancing a whole song with a partner: rhythm, weight, turns, musicality and connection. Every drill tells you exactly what PASO measures and what you check yourself.",
+  "modules": [
+    {"key": "rhythm", "title": "Rhythm and the basic", "lessons": [
+      {"key": "hear-the-beat", "title": "Hear the beat and the 8-count",
+       "objectives": ["Find the beat in a bachata song", "Count 1 to 8 and recognise where a phrase starts"],
+       "explanation": "Bachata is counted in phrases of eight beats. Before your feet do anything, your ears have to find the pulse: the bass and the güira mark it on every beat, and most changes in the music land on a 1. In this lesson you only listen, clap and count.",
+       "key_points": ["Clap every beat, then only on 1 and 5.", "Say the count out loud; restart at 1 whenever the music changes.", "The tap on 4 and 8 is the feeling you will dance later."],
+       "mistakes": ["error.losing_count"], "knowledge": ["mus.eight_count", "mus.instruments", "mus.the_tap"],
+       "drills": [
+         {"key": "clap-the-count", "title": "Clap the count", "kb_drill": "drill.count_out_loud", "bpm": 115, "required": true,
+          "instructions": "Play the rhythm trainer at 115 BPM. Clap every beat for 4 phrases, then clap only on 1 for 4 phrases, counting out loud.",
+          "criteria": [{"id": "self-clap", "label": "I clapped on every 1 for four phrases without losing the count", "source": "self"}]}
+       ]},
+      {"key": "side-basic", "title": "The side basic",
+       "objectives": ["Dance the side basic on the beat", "Keep the tap light on 4 and 8"],
+       "explanation": "Three weighted steps to one side and a tap, then the same back. Each counted step moves your whole weight; the tap only touches the floor. Small steps keep you on time.",
+       "key_points": ["1-2-3-tap, 5-6-7-tap.", "Steps about hip width.", "Weight arrives on the beat, not after it."],
+       "mistakes": ["error.weight_on_tap", "error.big_steps"], "knowledge": ["move.basic_side", "tech.small_steps", "tech.weight_transfer"],
+       "drills": [
+         {"key": "basic-on-the-beat", "title": "Basic on the beat", "kb_drill": "drill.metronome_basic", "bpm": 120, "required": true,
+          "instructions": "Film 30–60 seconds of the side basic to a bachata song between 110 and 130 BPM. Analyse the video in Studio (pose) and its song in Musicality, then submit it here.",
+          "criteria": [
+            {"id": "tempo", "label": "Song tempo between 110 and 130 BPM", "source": "music", "metric": "bpm", "op": "between", "target": [110, 130], "unit": "BPM"},
+            {"id": "steps", "label": "At least 16 steps detected", "source": "timing", "metric": "steps", "op": ">=", "target": 16, "unit": "steps"},
+            {"id": "on-beat", "label": "At least 60% of steps within ±70 ms of the beat", "source": "timing", "metric": "on_beat_ratio", "op": ">=", "target": 0.6, "unit": "ratio"}
+          ]}
+       ]},
+      {"key": "the-tap", "title": "A clean tap",
+       "objectives": ["Tap on 4 and 8 without shifting weight"],
+       "explanation": "The tap is where bachata gets its character, and where most beginners lose the next phrase by stepping on it. Keep the weight on the standing leg and let the tapping foot only touch the floor.",
+       "key_points": ["If you can lift the tapping foot instantly, you didn't put weight on it.", "The hip can accent the tap; the weight stays."],
+       "mistakes": ["error.weight_on_tap"], "knowledge": ["mus.the_tap", "move.basic_side"],
+       "drills": [
+         {"key": "taps-on-4-8", "title": "Taps on 4 and 8", "kb_drill": "drill.tap_freeze", "bpm": 118, "required": true,
+          "instructions": "Film the basic with a clear, slightly held tap. Submit once the song is analysed.",
+          "criteria": [
+            {"id": "taps", "label": "At least 4 taps detected", "source": "timing", "metric": "taps", "op": ">=", "target": 4, "unit": "taps"},
+            {"id": "taps-on-count", "label": "At least half of the taps land on 4 or 8", "source": "timing", "metric": "tap_on_4_8_ratio", "op": ">=", "target": 0.5, "unit": "ratio"}
+          ]}
+       ]}
+    ]},
+    {"key": "weight-body", "title": "Weight and body", "lessons": [
+      {"key": "weight-and-knees", "title": "Weight transfer and soft knees",
+       "objectives": ["Change weight fully on every counted step", "Use soft knees so the hips move naturally"],
+       "explanation": "The hip movement people associate with bachata is not added on top; it happens when you really change weight with soft knees. Slow the basic down until each step lands completely.",
+       "key_points": ["Knees stay slightly bent.", "Settle into each step before the next one.", "Upper body stays calm."],
+       "mistakes": ["error.no_weight_change", "error.stiff_knees"], "knowledge": ["tech.weight_transfer", "tech.soft_knees", "move.basic_in_place"],
+       "drills": [
+         {"key": "slow-weight", "title": "Slow weight changes", "kb_drill": "drill.weight_change_isolation", "bpm": 100, "required": true,
+          "instructions": "Film one minute of slow basics in place. Pose analysis is enough; no song analysis needed.",
+          "criteria": [
+            {"id": "hips", "label": "Visible hip movement: isolation range of at least 0.15 body units", "source": "movement", "metric": "hip_isolation", "op": ">=", "target": 0.15, "unit": "body units"},
+            {"id": "steady", "label": "Even step rhythm (consistency indicator at least 60/100)", "source": "profile", "metric": "skill.consistency", "op": ">=", "target": 60, "unit": "/100"}
+          ]}
+       ]},
+      {"key": "posture", "title": "Posture and axis",
+       "objectives": ["Dance with an upright, stable torso"],
+       "explanation": "A tall spine with the chest slightly forward over the balls of the feet keeps you balanced and ready to turn. Leaning back pulls you away from your partner and slows everything down.",
+       "key_points": ["Shoulders down and relaxed.", "Head over hips over feet.", "Keep the same posture while moving."],
+       "mistakes": ["error.losing_axis"], "knowledge": ["tech.posture"],
+       "drills": [
+         {"key": "upright-basic", "title": "Upright basic", "kb_drill": "drill.metronome_basic", "bpm": 120, "required": true,
+          "instructions": "Film the basic from the side or at 45°, full body in frame.",
+          "criteria": [
+            {"id": "posture", "label": "Posture indicator at least 70/100 (upright and steady torso)", "source": "profile", "metric": "skill.posture", "op": ">=", "target": 70, "unit": "/100"}
+          ]}
+       ]},
+      {"key": "isolations", "title": "First isolations",
+       "objectives": ["Move hips and chest separately", "Link them into a small body wave"],
+       "explanation": "Isolation means moving one part of the body while the rest stays quiet. It is the base of styling and of sensual body movement. Start very small; control matters more than size.",
+       "key_points": ["One body part at a time.", "Breathe out as you move.", "Smooth beats big."],
+       "mistakes": ["error.all_at_once", "error.stiff_upper_body"], "knowledge": ["tech.isolation", "move.hip_roll", "move.chest_isolation", "move.body_roll"],
+       "drills": [
+         {"key": "isolation-ladder", "title": "Isolation ladder", "kb_drill": "drill.isolation_ladder", "bpm": 110, "required": false,
+          "instructions": "Film 8 counts each of head, chest and hips, then a slow wave.",
+          "criteria": [
+            {"id": "smooth", "label": "Smoothness indicator at least 50/100", "source": "profile", "metric": "skill.smoothness", "op": ">=", "target": 50, "unit": "/100"},
+            {"id": "self-sequence", "label": "My wave moved head, chest, hips in order (checked in Studio slow motion)", "source": "self"}
+          ]}
+       ]}
+    ]},
+    {"key": "turns", "title": "Turns", "lessons": [
+      {"key": "spotting", "title": "Spotting and balance",
+       "objectives": ["Turn without dizziness", "Finish a turn balanced"],
+       "explanation": "Pick a point at eye height, let the head leave it last and find it first. A turn is a basic step that rotates: small steps under your body keep the axis.",
+       "key_points": ["Head last, head first.", "Compact frame: elbows in front.", "Finish and hold for a moment."],
+       "mistakes": ["error.losing_axis"], "knowledge": ["tech.spotting", "tech.posture"],
+       "drills": [
+         {"key": "single-turns", "title": "Single turns on the spot", "kb_drill": "drill.spotting", "bpm": 115, "required": true,
+          "instructions": "Film four single turns to each side, from the front.",
+          "criteria": [
+            {"id": "turns", "label": "At least 2 turns detected", "source": "movement", "metric": "turns", "op": ">=", "target": 2, "unit": "turns"},
+            {"id": "self-balance", "label": "I finished every turn balanced, without a hop", "source": "self"}
+          ]}
+       ]},
+      {"key": "turn-on-count", "title": "Turns on the count",
+       "objectives": ["Turn on 5–7 and tap on 8"],
+       "explanation": "A turn that ends late drags the whole phrase. Prepare on 3–4, turn on 5–7, and be facing front again for the tap on 8. Speed comes from preparation and small steps, not from rushing.",
+       "key_points": ["Plan the exit on 7.", "Small steps in the turn.", "Keep counting while you turn."],
+       "mistakes": ["error.late_turn_exit", "error.rushing"], "knowledge": ["move.right_turn_follow", "move.left_turn_follow", "move.lead_turn", "tech.preparation"],
+       "drills": [
+         {"key": "turn-exit-on-beat", "title": "Turn exits on the beat", "kb_drill": "drill.turn_on_count", "bpm": 120, "required": true,
+          "instructions": "Film basic on 1–4, turn on 5–7, tap on 8, several times. Analyse the song too.",
+          "criteria": [
+            {"id": "turns", "label": "At least 2 turns detected", "source": "movement", "metric": "turns", "op": ">=", "target": 2, "unit": "turns"},
+            {"id": "exits", "label": "At least half of the turns end within ±150 ms of a beat", "source": "turn_timing", "metric": "turn_exit_on_beat_ratio", "op": ">=", "target": 0.5, "unit": "ratio"},
+            {"id": "on-beat", "label": "At least 50% of steps on the beat", "source": "timing", "metric": "on_beat_ratio", "op": ">=", "target": 0.5, "unit": "ratio"}
+          ]}
+       ]}
+    ]},
+    {"key": "musicality", "title": "Musicality", "lessons": [
+      {"key": "sections", "title": "Derecho, majao and mambo",
+       "objectives": ["Recognise the main sections of a bachata song", "Change your energy with the music"],
+       "explanation": "Most bachata songs alternate a steady main section (derecho), a softer one (majao) and an energetic instrumental (mambo) with louder güira and bongo on the bell. Dancing all of them the same way hides the music.",
+       "key_points": ["Majao: smaller, smoother, more body movement.", "Mambo: footwork and energy.", "Use the section colours in Musicality to learn a song."],
+       "mistakes": ["error.losing_count"], "knowledge": ["mus.derecho", "mus.majao", "mus.mambo", "tech.variety"],
+       "drills": [
+         {"key": "map-a-song", "title": "Map a song", "kb_drill": "drill.count_out_loud", "required": true,
+          "instructions": "Analyse a song in Musicality, listen with the section timeline, and say the section names out loud as they change.",
+          "criteria": [{"id": "self-map", "label": "I can name each section as it starts", "source": "self"}]}
+       ]},
+      {"key": "breaks", "title": "Marking breaks",
+       "objectives": ["Notice breaks and mark them"],
+       "explanation": "When the music stops, the most musical thing to do is often to stop with it: a freeze, a pose or a slow movement. Breaks are where dancers show they are listening.",
+       "key_points": ["Listen ahead; breaks often come at the end of a phrase.", "Freeze cleanly, then restart on the music."],
+       "mistakes": ["error.danced_through_break"], "knowledge": ["mus.breaks", "mus.accents"],
+       "drills": [
+         {"key": "catch-the-breaks", "title": "Catch the breaks", "kb_drill": "drill.break_hits", "required": true,
+          "instructions": "Practise with the rhythm trainer's surprise breaks, then film yourself dancing a song that has breaks (Musicality shows them).",
+          "criteria": [
+            {"id": "breaks", "label": "At least one break in the song marked (movement dropped below 60% of your usual activity)", "source": "timing", "metric": "breaks_marked", "op": ">=", "target": 1, "unit": "breaks"},
+            {"id": "musicality", "label": "Musicality score at least 50/100", "source": "timing", "metric": "score", "op": ">=", "target": 50, "unit": "/100"}
+          ]}
+       ]},
+      {"key": "steady-timing", "title": "Steady timing at any tempo",
+       "objectives": ["Stay consistent at faster tempos"],
+       "explanation": "Being slightly behind the beat can feel relaxed, but only if you are always behind by the same amount. Consistency is what makes timing look intentional. Faster songs need smaller steps.",
+       "key_points": ["Smaller steps as the tempo rises.", "Aim for a small spread, not only a small offset."],
+       "mistakes": ["error.rushing", "error.late_steps", "error.big_steps"], "knowledge": ["mus.on_beat_vs_ahead", "mus.tempo_ranges", "tech.consistency"],
+       "drills": [
+         {"key": "fast-song", "title": "A faster song", "kb_drill": "drill.metronome_basic", "bpm": 135, "required": false,
+          "instructions": "Film the basic to a song of at least 130 BPM.",
+          "criteria": [
+            {"id": "tempo", "label": "Song tempo at least 130 BPM", "source": "music", "metric": "bpm", "op": ">=", "target": 130, "unit": "BPM"},
+            {"id": "spread", "label": "Timing spread at most 60 ms", "source": "timing", "metric": "spread_ms", "op": "<=", "target": 60, "unit": "ms"},
+            {"id": "offset", "label": "Median offset within ±50 ms", "source": "timing", "metric": "abs_median_offset_ms", "op": "<=", "target": 50, "unit": "ms"}
+          ]}
+       ]}
+    ]},
+    {"key": "partnering", "title": "Partnering", "lessons": [
+      {"key": "frame", "title": "Frame and connection",
+       "objectives": ["Hold a gentle, constant frame", "Move together on the same beat"],
+       "explanation": "Connection is a conversation through the arms and body. Keep tone, not tension: elbows in front, arms that neither push nor collapse. When the frame is right, both partners change weight together.",
+       "key_points": ["Lead with the body, not the hand.", "Follows respond and add their own styling.", "Small, matched steps."],
+       "mistakes": ["error.tension_in_arms", "error.pulling_arm"], "knowledge": ["tech.frame", "move.basic_in_place"],
+       "drills": [
+         {"key": "together", "title": "Basic together", "kb_drill": "drill.frame_push_pull", "bpm": 118, "required": true,
+          "instructions": "Film a minute of basics with your partner, both fully in frame.",
+          "criteria": [
+            {"id": "sync", "label": "Partner sync indicator at least 60/100", "source": "profile", "metric": "skill.partnering", "op": ">=", "target": 60, "unit": "/100"},
+            {"id": "self-comfort", "label": "Both of us felt the connection was comfortable (no pulling)", "source": "self"}
+          ]}
+       ]},
+      {"key": "cross-body", "title": "Cross-body lead",
+       "objectives": ["Change places with a clear lane"],
+       "explanation": "The lead steps out of the way on 1–2 to open a lane, and the follow walks straight through it on the beat. Nobody pulls: the space itself is the invitation.",
+       "key_points": ["Lead: open the lane early.", "Follow: walk straight, small steps.", "Finish facing each other on 4 or 8."],
+       "mistakes": ["error.blocking_the_lane", "error.rushing"], "knowledge": ["move.cross_body_lead", "tech.preparation"],
+       "drills": [
+         {"key": "lane", "title": "Lane walks", "kb_drill": "drill.lane_walks", "bpm": 118, "required": true,
+          "instructions": "Film four cross-body leads in a row with your partner.",
+          "criteria": [
+            {"id": "sync", "label": "Partner sync indicator at least 55/100", "source": "profile", "metric": "skill.partnering", "op": ">=", "target": 55, "unit": "/100"},
+            {"id": "self-lane", "label": "The follow never had to walk around the lead", "source": "self"}
+          ]}
+       ]},
+      {"key": "first-song", "title": "Your first full song",
+       "objectives": ["Dance a whole song mixing everything so far"],
+       "explanation": "Put it together: basics, a few turns, a cross-body lead, smaller movement in the majao and a freeze on a break. Don't plan every move; listen and respond.",
+       "key_points": ["Find the 1 in the first phrase.", "Change something at each section.", "Finish with the music."],
+       "mistakes": ["error.losing_count", "error.danced_through_break"], "knowledge": ["tech.variety", "mus.phrasing", "tech.floor_craft"],
+       "drills": [
+         {"key": "full-song", "title": "Full song", "kb_drill": "drill.random_song", "required": true,
+          "instructions": "Film a whole song with a partner. Analyse pose and song, then submit.",
+          "criteria": [
+            {"id": "on-beat", "label": "At least 55% of steps on the beat", "source": "timing", "metric": "on_beat_ratio", "op": ">=", "target": 0.55, "unit": "ratio"},
+            {"id": "variety", "label": "Variety indicator at least 60/100 (steps, taps, turns, pauses)", "source": "profile", "metric": "skill.variety", "op": ">=", "target": 60, "unit": "/100"},
+            {"id": "self-enjoy", "label": "We danced to the end without stopping", "source": "self"}
+          ]}
+       ]}
+    ]}
+  ]
+}
