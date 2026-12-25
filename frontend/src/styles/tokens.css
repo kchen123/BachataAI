@@ -1,0 +1,127 @@
+/* Design tokens (shared with the Leumeah app): solid surfaces, one accent, readable sizes.
+   Every component reads these; change a value here, not in a component. */
+:root {
+  /* Surfaces */
+  --page: #eef3fa;
+  --surface: #ffffff;
+  --surface-sunken: #e9eff7;
+  --surface-hover: #f0f4fa;
+  --border: #dbe3ee;
+  --border-strong: #c8d3e2;
+
+  /* Text */
+  --text: #1c1c1f;
+  --text-2: #55565e;
+  --text-3: #8b8c94;
+  --text-on-accent: #ffffff;
+
+  /* Accent: used for the primary action, active state and links only */
+  --accent: #2f6fdb;
+  --accent-hover: #2459b8;
+  --accent-soft: #e6eefb;
+  --accent-ring: rgba(47, 111, 219, 0.35);
+
+  /* Semantic */
+  --danger: #c93a3a;
+  --danger-hover: #b03030;
+  --danger-soft: #fbeaea;
+  --success: #1f8a4c;
+  --success-soft: #e6f4ec;
+  --warning: #b7791f;
+  --warning-soft: #fbf3e3;
+
+  /* Extra hues for file-type icons and code colouring (never data series) */
+  --tone-blue: #2f6fdb;
+  --tone-purple: #7c5cc4;
+
+  /* Fixed backgrounds: documents always print on white, video on black */
+  --doc-bg: #ffffff;
+  --media-bg: #000000;
+  --overlay: rgba(16, 16, 20, 0.45);
+
+  /* Charts. Categorical order is fixed (series i gets --chart-i, never cycled);
+     --chart-pos / --chart-neg are the diverging pair for signed values.
+     Validated with the dataviz skill's validator on --surface, light and dark. */
+  --chart-1: #257de0;
+  --chart-2: #00b894;
+  --chart-3: #6a4ce2;
+  --chart-4: #e87a00;
+  --chart-pos: #257de0;
+  --chart-neg: #ec4647;
+  --chart-shade: rgba(28, 28, 31, 0.06);
+  --chart-grid: var(--border);
+
+  /* Type */
+  --sans: Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --mono: "SF Mono", "Cascadia Mono", Consolas, monospace;
+  --fs-2xs: 11px;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 20px;
+  --fs-2xl: 24px;
+
+  /* Spacing: every gap and padding is one of these */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-12: 48px;
+
+  /* Shape */
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 8px;
+  --shadow-xs: 0 1px 2px rgba(16, 16, 20, 0.05);
+  --shadow-md: 0 4px 16px rgba(16, 16, 20, 0.08);
+  --shadow-lg: 0 16px 48px rgba(16, 16, 20, 0.16);
+  /* For filter: drop-shadow() on SVG shapes */
+  --drop-sm: 0 1px 3px rgba(0, 0, 0, 0.12);
+  --drop-md: 0 3px 10px rgba(0, 0, 0, 0.18);
+  --drop-lg: 0 4px 14px rgba(0, 0, 0, 0.22);
+
+  /* Sizes */
+  --control-sm: 28px;
+  --control-md: 32px;
+  --row-h: 48px;
+  --topbar-h: 48px;
+  --sidebar-w: 148px;
+  --sidebar-w-collapsed: 56px;
+}
+
+:root[data-theme="dark"] {
+  --page: #0f131a;
+  --surface: #161b23;
+  --surface-sunken: #12171e;
+  --surface-hover: #1e2430;
+  --border: #272f3c;
+  --border-strong: #343e4e;
+  --text: #ececee;
+  --text-2: #a9aab2;
+  --text-3: #74757d;
+  --accent: #5b93ee;
+  --accent-hover: #78a8f3;
+  --accent-soft: #1a2638;
+  --accent-ring: rgba(91, 147, 238, 0.4);
+  --danger: #e05555;
+  --danger-hover: #ec6a6a;
+  --danger-soft: #3a1c1c;
+  --success: #3fb46e;
+  --success-soft: #16301f;
+  --warning: #d9a03a;
+  --warning-soft: #33280f;
+  --tone-blue: #6e9cf0;
+  --tone-purple: #a68cf0;
+  --overlay: rgba(0, 0, 0, 0.55);
+  --chart-1: #338ced;
+  --chart-2: #00a888;
+  --chart-3: #9887ef;
+  --chart-4: #e2800e;
+  --chart-pos: #338ced;
+  --chart-neg: #eb6263;
+  --chart-shade: rgba(236, 236, 238, 0.07);
+}

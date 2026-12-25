@@ -1,6 +1,7 @@
 """My Progress: pure trends/practice/goals maths, snapshot capture (movement monkeypatched), API ownership. Offline."""
 
 import datetime as dt
+from contextlib import nullcontext
 import json
 
 import pytest
@@ -101,7 +102,7 @@ def movement_result():
 
 @pytest.fixture
 def fake_movement(monkeypatch, movement_result):
-    import core.api.movement as mv
+    import backend.routers.movement as mv
     calls = []
 
     def fake(v, aspect=None):
@@ -121,7 +122,7 @@ def _grid(bpm=125.0):
 
 def test_capture_snapshot_and_upsert(app, db, users, video, fake_movement, monkeypatch):  # noqa: F811
     import core.musicality.service as ms
-    with app.app_context():
+    with nullcontext():  # FastAPI: get_repo() works outside a request
         from core.adapters.repository import get_repo
         repo = get_repo()
         monkeypatch.setattr(ms, "music_for_video", lambda r, v: None)
@@ -147,7 +148,7 @@ def test_sync_limits_and_skips(app, db, users, fake_movement, monkeypatch):  # n
         db.insert("bachata.videos", title=f"v{i}", user_id=uid, has_pose=True)
     db.insert("bachata.videos", title="no pose", user_id=uid, has_pose=False)
     db.insert("bachata.videos", title="bob's", user_id=users["bob"]["id"], has_pose=True)
-    with app.app_context():
+    with nullcontext():  # FastAPI: get_repo() works outside a request
         from core.adapters.repository import get_repo
         r1 = ps.sync_user(get_repo(), uid, limit=3)
         assert len(r1["captured"]) == 3 and r1["remaining"] == 1 and r1["videos_with_pose"] == 4
@@ -157,14 +158,14 @@ def test_sync_limits_and_skips(app, db, users, fake_movement, monkeypatch):  # n
 
 
 def test_sync_survives_a_failing_video(app, db, users, video, monkeypatch):  # noqa: F811
-    import core.api.movement as mv
+    import backend.routers.movement as mv
     import core.musicality.service as ms
     monkeypatch.setattr(ms, "music_for_video", lambda r, v: None)
 
     def boom(v, aspect=None):
         raise ValueError("corrupt pose file")
     monkeypatch.setattr(mv, "movement_for_video", boom)
-    with app.app_context():
+    with nullcontext():  # FastAPI: get_repo() works outside a request
         from core.adapters.repository import get_repo
         r = ps.sync_user(get_repo(), users["alice"]["id"])
     assert r["captured"] == [] and r["failed"] == [{"video_id": video["id"], "error": "ValueError"}]
@@ -183,7 +184,7 @@ def test_api_sync_overview_and_dancer_choice(app, db, users, video, fake_movemen
     monkeypatch.setattr(ms, "music_for_video", lambda r, v: None)
     c = app.test_client()
     login(c, users["alice"])
-    assert c.get("/progress").status_code == 200
+    assert c.get("/api/progress/overview").status_code == 200  # /progress page is the React app now
     r = c.post("/api/progress/sync").get_json()
     assert r["captured"] == [video["id"]]
     ov = c.get("/api/progress/overview").get_json()

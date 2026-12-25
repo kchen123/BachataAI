@@ -68,8 +68,8 @@ Courses, lessons and drills are referenced by stable string keys from the JSON c
 - `core/academy/grading.py`: pure grading.
 - `core/academy/progress.py`: pure drill, lesson and unlock state.
 - `core/academy/service.py`: persistence.
-- `core/api/academy.py`: the routes.
-- `core/templates/academy.html`: the page.
+- `backend/routers/academy.py`: the routes.
+- `frontend/src/pages/Academy/`: the page.
 - `tests/test_academy.py`: the tests.
 
 ## Limitations

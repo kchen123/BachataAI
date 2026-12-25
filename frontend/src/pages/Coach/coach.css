@@ -1,0 +1,280 @@
+/* Coach page. Buttons, cards, tables, badges and dialogs come from the UI kit; this file lays out the
+   tabs, the chat and the knowledge pane. Colours from tokens.css (translated from features.css). */
+
+.coach-panel[hidden] {
+  display: none;
+}
+.coach-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.coach-intro {
+  margin: 0;
+  max-width: 900px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.coach-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.coach-spacer {
+  flex: 1;
+}
+.coach-muted {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+}
+.coach-p {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+}
+.coach-mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.coach-select {
+  min-width: 280px;
+  max-width: 100%;
+}
+.coach-section-title {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.coach-h4 {
+  margin: var(--sp-3) 0 var(--sp-1);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.coach-empty {
+  padding: var(--sp-6);
+  text-align: center;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+.coach-empty-row {
+  padding: var(--sp-6) !important;
+  text-align: center;
+  color: var(--text-3);
+}
+.table tbody tr.coach-row--active td {
+  background: var(--accent-soft);
+}
+.coach-list {
+  margin: var(--sp-1) 0 var(--sp-2) 18px;
+  padding: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+}
+/* Text-style button for in-line links (drills, knowledge keys) */
+.coach-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.coach-link:hover {
+  text-decoration: underline;
+}
+
+/* Cards */
+.coach-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--sp-3);
+}
+.coach-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  font-size: var(--fs-sm);
+}
+.coach-card--row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.coach-kv {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 3px var(--sp-3);
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+.coach-kv dt {
+  color: var(--text-3);
+}
+.coach-kv dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.coach-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+.coach-chip {
+  padding: 3px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-2);
+  font: 400 var(--fs-xs) var(--sans);
+  cursor: pointer;
+}
+.coach-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.coach-chip--static {
+  cursor: default;
+}
+.coach-chip--static:hover {
+  border-color: var(--border-strong);
+  color: var(--text-2);
+}
+
+/* ── Ask ───────────────────────────────────────────────────────────── */
+.coach-ask {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: var(--sp-3);
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .coach-ask {
+    grid-template-columns: 1fr;
+  }
+}
+.coach-threads {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.coach-threads select {
+  width: 100%;
+}
+.coach-thread-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0 calc(-1 * var(--sp-2));
+}
+.coach-thread {
+  padding: var(--sp-2);
+  border: none;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--text);
+  font: 400 var(--fs-sm) var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+.coach-thread:hover {
+  background: var(--surface-hover);
+}
+.coach-thread--active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 500;
+}
+.coach-chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-height: 200px;
+  max-height: 52vh;
+  overflow-y: auto;
+}
+.coach-msg {
+  max-width: 86%;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: 12px;
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+.coach-msg--user {
+  align-self: flex-end;
+  background: var(--accent);
+  color: var(--text-on-accent);
+  border-bottom-right-radius: var(--r-sm);
+}
+.coach-msg--assistant {
+  align-self: flex-start;
+  background: var(--surface-sunken);
+  color: var(--text);
+  border-bottom-left-radius: var(--r-sm);
+}
+.coach-msg--pending {
+  color: var(--text-3);
+}
+.coach-msg__meta {
+  display: block;
+  margin-top: var(--sp-1);
+  font-size: var(--fs-2xs);
+  color: var(--text-2);
+  white-space: normal;
+}
+.coach-msg__meta a,
+.coach-msg__meta .coach-link {
+  color: var(--accent);
+}
+.coach-chat-input {
+  display: flex;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+.coach-textarea {
+  flex: 1;
+  height: auto;
+  min-height: 56px;
+  padding: var(--sp-2) 10px;
+  resize: vertical;
+  line-height: 1.45;
+}
+.coach-chat-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.coach-tsec {
+  width: 90px;
+}
+
+/* ── Knowledge ─────────────────────────────────────────────────────── */
+.coach-kb {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-3);
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .coach-kb {
+    grid-template-columns: 1fr;
+  }
+}
+.coach-entry .empty {
+  padding: var(--sp-6) var(--sp-4);
+}
+.coach-entry .spinner {
+  margin: var(--sp-6) auto;
+}
+.coach-entry__title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}

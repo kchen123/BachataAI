@@ -238,7 +238,7 @@ def client(app):  # noqa: F811
 
 @pytest.fixture
 def patched(monkeypatch, mv_grid):
-    import core.api.movement as mv
+    import backend.routers.movement as mv
     import core.musicality.service as ms
     result, grid = mv_grid
     state = {"music": grid}
@@ -249,10 +249,11 @@ def patched(monkeypatch, mv_grid):
 
 
 def test_page_requires_login_and_renders(client, users):  # noqa: F811
-    assert client.get("/arena").status_code in (302, 401)
+    # /arena is a React page now; it loads the user's sessions from the API
+    assert client.get("/api/arena/sessions").status_code in (302, 401)
     login(client, users["alice"])
-    r = client.get("/arena")
-    assert r.status_code == 200 and b"Jack &amp; Jill" in r.data
+    r = client.get("/api/arena/sessions")
+    assert r.status_code == 200 and r.get_json() == {"sessions": []}
 
 
 def test_full_jnj_flow(client, users, video, patched):  # noqa: F811
@@ -290,7 +291,7 @@ def test_full_jnj_flow(client, users, video, patched):  # noqa: F811
 
 
 def test_score_needs_pose(client, users, video, monkeypatch):  # noqa: F811
-    import core.api.movement as mv
+    import backend.routers.movement as mv
     monkeypatch.setattr(mv, "movement_for_video", lambda v, aspect=None: (None, False))
     login(client, users["alice"])
     sid = client.post("/api/arena/sessions", json={"settings": {"mode": "rhythm"}}).get_json()["id"]

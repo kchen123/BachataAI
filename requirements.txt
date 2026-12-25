@@ -1,5 +1,8 @@
-flask
-flask-cors
+fastapi
+uvicorn[standard]
+python-multipart
+itsdangerous
+werkzeug
 psycopg2-binary
 opencv-python-headless
 numpy

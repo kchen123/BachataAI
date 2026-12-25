@@ -1,0 +1,260 @@
+/* Feature-page helpers shared by Pulse, Progress and Academy (from the Flask features.css,
+   re-expressed with tokens). Cards, tables, badges, buttons and inputs come from the UI kit. */
+
+.fx-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.fx-page[hidden] {
+  display: none;
+}
+.fx-intro {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.fx-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--sp-3);
+}
+.fx-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-3);
+}
+@media (max-width: 900px) {
+  .fx-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+.fx-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.fx-spacer {
+  flex: 1;
+}
+.fx-push {
+  margin-left: auto;
+}
+.fx-body {
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  color: var(--text);
+}
+.fx-body p {
+  margin: 0 0 var(--sp-2);
+}
+.fx-body ul,
+.fx-body ol {
+  margin: var(--sp-1) 0 var(--sp-2) 18px;
+  padding: 0;
+}
+.fx-muted {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.fx-small {
+  font-size: var(--fs-xs);
+}
+.fx-pre {
+  white-space: pre-line;
+}
+.fx-empty {
+  padding: var(--sp-6);
+  text-align: center;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+.fx-h4 {
+  margin: var(--sp-3) 0 var(--sp-1);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+.fx-h3 {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+.fx-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.fx-link:hover {
+  text-decoration: underline;
+}
+a.fx-link {
+  text-decoration: none;
+}
+.fx-clickable {
+  cursor: pointer;
+}
+
+/* Compact card for grids */
+.fx-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--sp-3) 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  font-size: var(--fs-sm);
+  color: var(--text);
+  text-align: left;
+}
+.fx-card h4 {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--text);
+}
+.fx-card h4 a {
+  color: inherit;
+  text-decoration: none;
+}
+.fx-card h4 a:hover {
+  color: var(--accent);
+}
+button.fx-card {
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+button.fx-card:hover {
+  border-color: var(--accent);
+}
+
+/* Stat strip (same look as the Control stats) */
+.fx-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+}
+.fx-stats .stat {
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--surface);
+}
+.fx-stats .stat__value {
+  font-size: var(--fs-xl);
+}
+
+/* Forms */
+.fx-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+.fx-form .field .input {
+  width: 100%;
+}
+.fx-form .fx-wide {
+  grid-column: 1 / -1;
+}
+.fx-textarea {
+  width: 100%;
+  min-height: 64px;
+  height: auto;
+  padding: 7px 10px;
+  resize: vertical;
+}
+.fx-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+.input.fx-input-sm {
+  height: var(--control-sm);
+}
+
+/* Chips and bars */
+.fx-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+.fx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-2);
+  font: 400 var(--fs-xs) var(--sans);
+  cursor: pointer;
+}
+.fx-chip:hover,
+.fx-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.fx-chip--danger {
+  color: var(--danger);
+}
+.fx-chip--danger:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.fx-chip .fx-muted {
+  font-size: var(--fs-2xs);
+}
+.fx-bar {
+  flex: 1;
+  height: 6px;
+  min-width: 40px;
+  border-radius: 3px;
+  background: var(--surface-sunken);
+  overflow: hidden;
+}
+.fx-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.fx-bar--success > span {
+  background: var(--success);
+}
+.fx-meter {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: var(--sp-1) 0;
+  font-size: var(--fs-xs);
+}
+.fx-meter__label {
+  width: 110px;
+  flex-shrink: 0;
+}
+.fx-meter__value {
+  width: 36px;
+  text-align: right;
+  font-family: var(--mono);
+  font-weight: 600;
+}
+
+/* Canvas charts */
+.fx-chart {
+  display: block;
+  width: 100%;
+  height: 180px;
+}

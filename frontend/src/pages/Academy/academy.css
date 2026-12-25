@@ -1,0 +1,39 @@
+/* PASO Academy. Shared feature-page helpers come from ../Pulse/feature.css. */
+
+/* Lesson tables sit inside a card: no second border */
+.acad-table {
+  border: none;
+  border-radius: 0;
+}
+.acad-locked td {
+  color: var(--text-3);
+}
+.acad-drill-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.acad-lesson-title {
+  margin: var(--sp-1) 0;
+}
+.fx-h4.acad-first {
+  margin-top: 0;
+}
+.acad-kb {
+  margin-top: 10px;
+}
+.acad-drill {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.acad-drill p {
+  margin: 0;
+}
+.input.acad-bpm {
+  width: 70px;
+}
+.acad-count {
+  min-width: 56px;
+  font-family: var(--mono);
+}

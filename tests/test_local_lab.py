@@ -1,4 +1,4 @@
-"""Local founder build: schema-driven persistent store, disk bucket, and the local app
+"""Local founder build: schema-driven persistent store, disk bucket, and the local (FastAPI) app
 (persistence across restarts, upload, synthetic labelling, no database or paid AI).
 Offline; the app test runs in a subprocess so its monkeypatching can't leak into other tests."""
 
@@ -89,36 +89,45 @@ def test_bucket_roundtrip_and_rejects_path_escape(tmp_path):
 
 
 APP_SCRIPT = textwrap.dedent("""
-    import json, os, sys
+    import json, os, sys, warnings
+    warnings.simplefilter("ignore")
     sys.path.insert(0, {root!r})
     os.environ.pop("PASO_LLM_PROVIDER", None)
     os.environ["PASO_LLM_PROVIDER"] = "offline"
+    os.environ.pop("K_SERVICE", None)
+    from fastapi.testclient import TestClient
     from core.local_lab.app import create_local_app
     from core.adapters import repository as repo_mod
     app = create_local_app({work!r})
-    c = app.test_client()
+    c = TestClient(app, client=("127.0.0.1", 50000), follow_redirects=False)
     out = {{}}
-    lib = c.get("/api/studio/library", environ_base={{"REMOTE_ADDR": "127.0.0.1"}}).get_json()["videos"]
+    lib = c.get("/api/studio/library").json()["videos"]
     out["titles"] = sorted(v["title"] for v in lib)
     if {step!r} == "first":
         vid = [v["id"] for v in lib if v["title"] == "SYNTHETIC DEMO couple (take 1)"][0]
         r = c.post(f"/api/videos/{{vid}}/markers", json={{"t_sec": 1.5, "kind": "note", "label": "keep me"}})
         out["marker"] = r.status_code
-        up = c.post("/api/videos/upload-url", json={{"filename": "my clip.mp4"}}).get_json()
+        up = c.post("/api/videos/upload-url", json={{"filename": "my clip.mp4"}}).json()
         out["upload_url"] = up["upload_url"]
-        r = c.put(up["upload_url"], data=b"\\x00\\x00\\x00\\x18ftypmp42" + b"0" * 64)
+        out["upload_video_url"] = up["video"]["gcs_url"]
+        out["bad_type"] = c.post("/api/videos/upload-url", json={{"filename": "notes.exe"}}).status_code
+        r = c.put(up["upload_url"], content=b"\\x00\\x00\\x00\\x18ftypmp42" + b"0" * 64)
         out["put"] = r.status_code
-        out["served"] = c.get(f"/media/video/{{up['video']['id']}}").headers.get("Location")
-        out["remote"] = c.get("/studio", environ_base={{"REMOTE_ADDR": "10.0.0.5"}}).status_code
+        out["served"] = c.get(f"/media/video/{{up['video']['id']}}").headers.get("location")
+        out["file"] = c.get(out["served"]).status_code
+        out["guessed"] = c.get("/local-media/..%2Fdata%2Fpaso_local.db").status_code
+        remote = TestClient(app, client=("10.0.0.5", 50000), follow_redirects=False)
+        out["remote"] = remote.get("/studio").status_code
+        out["remote_api"] = remote.get("/api/studio/library").status_code
         try:
             repo_mod.DatabaseAdapter._get_pool()
             out["db"] = "connected"
         except RuntimeError as e:
             out["db"] = str(e)
-        out["llm"] = c.get("/api/coach/status").get_json()
+        out["llm"] = c.get("/api/coach/status").json()
     else:
         vids = {{v["title"]: v["id"] for v in lib}}
-        m = c.get(f"/api/videos/{{vids['SYNTHETIC DEMO couple (take 1)']}}/markers").get_json()
+        m = c.get(f"/api/videos/{{vids['SYNTHETIC DEMO couple (take 1)']}}/markers").json()
         out["labels"] = [x["label"] for x in m["markers"]]
     print("RESULT" + json.dumps(out, default=str))
 """)
@@ -139,7 +148,10 @@ def test_local_app_seeds_labelled_demo_uploads_and_persists(tmp_path):
     assert first["marker"] == 201 and first["put"] == 200
     assert first["upload_url"].startswith("/local-upload/")
     assert first["served"].startswith("/local-media/uploads/") and "storage.googleapis.com" not in first["served"]
-    assert first["remote"] == 403                      # local build answers this computer only
+    assert first["upload_video_url"] == f"/media/video/{first['upload_url'].rsplit('/', 1)[1]}"
+    assert first["bad_type"] == 400                    # only supported video types
+    assert first["file"] == 200 and first["guessed"] == 404
+    assert first["remote"] == 403 and first["remote_api"] == 403  # local build answers this computer only
     assert "never connects" in first["db"]             # no real database, ever
     second = _run(work, "second")                      # restart: same data folder
     assert "keep me" in second["labels"]

@@ -1,0 +1,104 @@
+/* Compare page: two videos side by side or as a ghost overlay. The player bars reuse the Studio
+   Pro styles (pages/Studio/studio.css). */
+.compare {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.compare-intro {
+  margin: 0;
+  max-width: 880px;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.compare .toolbar {
+  margin-bottom: 0;
+}
+.compare .toolbar > .compare-picks {
+  margin-left: 0;
+  margin-right: auto;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.compare-pick {
+  min-width: 240px;
+}
+.compare-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-2);
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  background: var(--media-bg);
+}
+.compare-stage.is-overlay {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+}
+.compare-stage.is-overlay .compare-pane + .compare-pane {
+  position: absolute;
+  inset: 0;
+  opacity: 0.5;
+  pointer-events: none;
+}
+.compare-pane {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 240px;
+  background: var(--media-bg);
+}
+.compare-pane__video {
+  display: block;
+  width: 100%;
+  max-height: 62vh;
+  object-fit: contain;
+}
+.compare-pane__label {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  z-index: 2;
+  color: #fff;
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+.compare-controls {
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+}
+.compare-controls .studio-pro__bar:last-child {
+  border-bottom: 0;
+}
+.compare-scrub {
+  flex: 1;
+  min-width: 160px;
+  accent-color: var(--accent);
+}
+.compare-metrics__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-left: auto;
+}
+.compare-note {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-sm);
+}
+.compare-tables {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-2);
+}
+@media (max-width: 900px) {
+  .compare-stage,
+  .compare-tables {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

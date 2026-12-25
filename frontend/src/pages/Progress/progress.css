@@ -1,0 +1,13 @@
+/* My Progress. Shared feature-page helpers come from ../Pulse/feature.css. */
+
+.prog-section-title {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.fx-chart.prog-heat {
+  height: 120px;
+}
+.prog-note {
+  margin: var(--sp-2) 0 0;
+}

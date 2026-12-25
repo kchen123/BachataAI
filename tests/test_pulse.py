@@ -139,10 +139,12 @@ def test_admin_routes_require_admin(app, users):  # noqa: F811
 def test_every_admin_route_calls_require_admin():
     import inspect
 
-    import core.api.pulse as p
+    import backend.routers.pulse as p
+    names = [name for name, _ in inspect.getmembers(p, inspect.isfunction) if name.startswith("admin_")]
+    assert names
     for name, fn in inspect.getmembers(p, inspect.isfunction):
         if name.startswith("admin_"):
-            assert "require_admin()" in inspect.getsource(fn), name
+            assert "Depends(require_admin)" in inspect.getsource(fn), name
 
 
 def test_admin_crud_and_user_feed(app, db, users):  # noqa: F811
@@ -162,7 +164,7 @@ def test_admin_crud_and_user_feed(app, db, users):  # noqa: F811
     assert item["id"] in ids and ev["id"] in ids and draft["id"] not in ids
     assert [i["id"] for i in alice.get("/api/pulse/items?upcoming=1").get_json()["items"]] == [ev["id"]]
     assert alice.get("/api/pulse/items?kind=song&q=test").get_json()["items"][0]["id"] == item["id"]
-    assert alice.get("/pulse").status_code == 200
+    assert alice.get("/api/pulse/scene").status_code == 200  # /pulse page is the React app now
 
     assert admin.patch(f"/api/admin/pulse/items/{ev['id']}", json={"event_date": ""}).status_code == 400
     assert admin.patch(f"/api/admin/pulse/items/{item['id']}", json={"url": "data:x"}).status_code == 400

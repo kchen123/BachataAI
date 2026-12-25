@@ -26,12 +26,12 @@ The benchmark numbers below come from **synthetic** fixtures. They validate the 
 | Integration points (LLM, beats, comparison, progress) | `core/movement/integration.py` | Done |
 | Synthetic dancers with ground truth | `core/movement/synthetic.py` | Done |
 | Benchmark harness and CLI | `core/movement/benchmark.py`, `scripts/movement_benchmark.py` | Done |
-| API `GET /api/videos/<id>/movement` | `core/api/movement.py` | Done (owner/admin only) |
-| Studio player: **Movement** tab, overlays, clickable events | `core/static/js/movement.js` (shared panel), `core/templates/videos.html` (host adapter), CSS | Done |
+| API `GET /api/videos/<id>/movement` | `backend/routers/movement.py` | Done (owner/admin only) |
+| Studio player: **Movement** tab, overlays, clickable events | `frontend/src/pages/Studio/MovementPanel.tsx`, `movement.ts`, `useMovement.ts` | Done |
 | Synthetic demo scenarios (clearly labelled) | `core/movement/demo.py` | Done |
-| Testing page: synthetic demo + real-clip import + annotation | `core/templates/testing.html`, `core/api/testing_lab.py` (admin only) | Done |
+| Testing page: synthetic demo + real-clip import + annotation | `frontend/src/pages/Testing/`, `backend/routers/testing_lab.py` (admin only) | Done |
 | CLI to add an authorised clip to the local benchmark | `scripts/import_benchmark_clip.py` | Done |
-| Offline lab (whole app, no cloud, synthetic video) | `scripts/offline_lab.py` (127.0.0.1 only, never deploy) | Done |
+| Offline lab (whole app, no cloud, synthetic video) | `scripts/paso_local.py` / `paso_local.bat` (127.0.0.1 only, never deploy) | Done |
 | Tests | `tests/movement/*`, `tests/test_movement_api.py`, `tests/test_testing_lab_api.py` | 84 new tests |
 
 The analysis runs on the **stored pose JSON**, so it never re-runs GPU inference. Results are cached in the existing bucket under `movement/v1/`. The cache key combines the pose content hash, config hash, algorithm versions, aspect ratio and roles. This adds no new infrastructure.
@@ -63,7 +63,7 @@ Checked in the real app with the offline lab in headless Chrome (synthetic video
 URL shortcuts for demos: `/testing?autodemo=1&scenario=double_turn&t=4.3&overlays=feet,hip`.
 
 ### Offline lab
-`venv/Scripts/python scripts/offline_lab.py`, then open http://127.0.0.1:5057/studio or /testing. It runs the real app with an in-memory database, one synthetic video in Studio, and no cloud access; login is bypassed and it only answers on 127.0.0.1. Never deploy it.
+`paso_local.bat` (or `venv/Scripts/python scripts/paso_local.py`), then open /studio or /testing on the printed 127.0.0.1 address. It runs the real app with a local database, a synthetic demo video, and no cloud access; login is bypassed and it only answers on 127.0.0.1. Never deploy it.
 
 ---
 

@@ -12,8 +12,8 @@ A curated Latin-dance feed (events, songs, artists, performances, news, tips), a
 |---|---|
 | `core/pulse/feed.py` | Pure logic: `validate_item`, `valid_url`, `clean_tags`, `filter_items`, `tag_counts`, `scene`, `in_range`, `digest`, `starter_tips` |
 | `core/pulse/service.py` | DB access (items, saves), `polish` (optional LLM rewrite), `digest_for` |
-| `core/api/pulse.py` | Blueprint `pulse_bp` |
-| `core/templates/pulse.html` | Tabs: Feed, Upcoming events, Saved, Your scene, Manage feed (admins only) |
+| `backend/routers/pulse.py` | Blueprint `pulse_bp` |
+| `frontend/src/pages/Pulse/` | Tabs: Feed, Upcoming events, Saved, Your scene, Manage feed (admins only) |
 
 ## API
 | Method | Path | Notes |

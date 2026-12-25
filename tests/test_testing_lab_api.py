@@ -85,7 +85,7 @@ def test_import_analyse_and_score_against_annotations(client, users):  # noqa: F
 
 
 def test_benchmark_clip_save_rules(client, users, tmp_path, monkeypatch):  # noqa: F811
-    import core.api.testing_lab as tl
+    import backend.routers.testing_lab as tl
     monkeypatch.setattr(tl, "CLIPS_DIR", tmp_path / "benchmarks" / "clips")
     login(client, users["admin"])
     pose = to_pose_json(generate([Dancer(segments=[])], duration=1)[0])
@@ -104,13 +104,14 @@ def test_benchmark_clip_save_rules(client, users, tmp_path, monkeypatch):  # noq
     assert client.post("/api/testing/movement/benchmark-clip", json=ok).status_code == 403
 
 
-def test_testing_page_renders_for_admin(client, users):  # noqa: F811
+def test_testing_lab_api_admin_only_error_shape(client, users):  # noqa: F811
+    # The /testing page is a React route now; its API is admin-only with a JSON 403.
+    login(client, users["alice"])
+    r = client.get("/api/testing/movement/scenarios")
+    assert r.status_code == 403 and r.get_json()["error"] == "forbidden"
     login(client, users["admin"])
-    r = client.get("/testing")
-    if r.status_code == 404:
-        pytest.skip("/testing page not present in this tree")
-    html = r.get_data(as_text=True)
-    assert r.status_code == 200 and "js/movement.js" in html and "Synthetic demo" in html
+    body = client.get("/api/testing/movement/scenarios").get_json()
+    assert body["scenarios"] and "defaults" in body and "limits" in body
 
 
 def test_import_script_requires_authorisation_and_writes_meta(tmp_path, monkeypatch):

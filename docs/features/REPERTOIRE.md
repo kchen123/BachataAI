@@ -19,7 +19,7 @@ Status: built locally. It needs migration 025, which is not yet applied to produ
 | Suggestions from movement analysis (pure) | `core/repertoire/suggest.py` |
 | Stats (pure) | `core/repertoire/stats.py` |
 | Persistence (generic Repository only) | `core/repertoire/service.py` |
-| API and page | `core/api/repertoire.py` (`repertoire_bp`), `core/templates/repertoire.html` |
+| API and page | `backend/routers/repertoire.py` (`repertoire_bp`), `frontend/src/pages/Repertoire/` |
 | Tests | `tests/test_repertoire.py` |
 
 ## Database (migration `025_create_repertoire.sql`)

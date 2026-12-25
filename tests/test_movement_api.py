@@ -19,7 +19,7 @@ def pose_bytes():
 
 @pytest.fixture
 def api(app, monkeypatch, pose_bytes):  # noqa: F811
-    import core.api.movement as mv
+    import backend.routers.movement as mv
     cache = MemoryCache()
     monkeypatch.setattr(mv, "_pose_bytes", lambda vid: pose_bytes)
     monkeypatch.setattr(mv, "GCSCache", lambda bucket: cache)
@@ -76,7 +76,7 @@ def test_summary_only_llm_and_download(api, users, video):  # noqa: F811
 
 
 def test_no_pose_data_returns_404(app, users, video, monkeypatch):  # noqa: F811
-    import core.api.movement as mv
+    import backend.routers.movement as mv
     monkeypatch.setattr(mv, "_pose_bytes", lambda vid: None)
     c = app.test_client()
     login(c, users["alice"])
