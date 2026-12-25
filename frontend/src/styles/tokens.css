@@ -1,34 +1,43 @@
-/* Design tokens (shared with the Leumeah app): solid surfaces, one accent, readable sizes.
-   Every component reads these; change a value here, not in a component. */
+/* Design tokens: PASO "Liquid Glass" theme (orange accent, frosted-glass surfaces on a warm
+   grey gradient), the look of the original app. Every component reads these; change a value
+   here, not in a component. Glass blur is applied in styles/glass.css. */
 :root {
   /* Surfaces */
-  --page: #eef3fa;
-  --surface: #ffffff;
-  --surface-sunken: #e9eff7;
-  --surface-hover: #f0f4fa;
-  --border: #dbe3ee;
-  --border-strong: #c8d3e2;
+  --page: #c8c5c0;
+  --page-bg:
+    radial-gradient(ellipse at 25% 15%, rgba(170, 165, 158, 0.2) 0%, transparent 50%),
+    radial-gradient(ellipse at 75% 85%, rgba(155, 150, 142, 0.18) 0%, transparent 50%),
+    #c8c5c0;
+  --surface: rgba(255, 255, 255, 0.45);
+  --surface-solid: rgba(250, 249, 247, 0.94);
+  --surface-sunken: rgba(255, 255, 255, 0.25);
+  --surface-hover: rgba(255, 255, 255, 0.6);
+  --border: rgba(255, 255, 255, 0.55);
+  --border-strong: rgba(26, 26, 46, 0.14);
+  --glass-blur: 24px;
+  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.04);
+  --glass-inset: inset 0 1px 0 rgba(255, 255, 255, 0.7);
 
   /* Text */
-  --text: #1c1c1f;
-  --text-2: #55565e;
-  --text-3: #8b8c94;
+  --text: #1a1a2e;
+  --text-2: #4a4d5c;
+  --text-3: #6f7282;
   --text-on-accent: #ffffff;
 
   /* Accent: used for the primary action, active state and links only */
-  --accent: #2f6fdb;
-  --accent-hover: #2459b8;
-  --accent-soft: #e6eefb;
-  --accent-ring: rgba(47, 111, 219, 0.35);
+  --accent: #ff8800;
+  --accent-hover: #e67a00;
+  --accent-soft: rgba(255, 136, 0, 0.12);
+  --accent-ring: rgba(255, 136, 0, 0.35);
 
   /* Semantic */
-  --danger: #c93a3a;
-  --danger-hover: #b03030;
-  --danger-soft: #fbeaea;
-  --success: #1f8a4c;
-  --success-soft: #e6f4ec;
-  --warning: #b7791f;
-  --warning-soft: #fbf3e3;
+  --danger: #e04040;
+  --danger-hover: #c93232;
+  --danger-soft: rgba(224, 64, 64, 0.12);
+  --success: #00aa46;
+  --success-soft: rgba(0, 170, 70, 0.12);
+  --warning: #c07a00;
+  --warning-soft: rgba(232, 163, 23, 0.14);
 
   /* Extra hues for file-type icons and code colouring (never data series) */
   --tone-blue: #2f6fdb;
@@ -37,7 +46,7 @@
   /* Fixed backgrounds: documents always print on white, video on black */
   --doc-bg: #ffffff;
   --media-bg: #000000;
-  --overlay: rgba(16, 16, 20, 0.45);
+  --overlay: rgba(0, 0, 0, 0.25);
 
   /* Charts. Categorical order is fixed (series i gets --chart-i, never cycled);
      --chart-pos / --chart-neg are the diverging pair for signed values.
@@ -49,7 +58,7 @@
   --chart-pos: #257de0;
   --chart-neg: #ec4647;
   --chart-shade: rgba(28, 28, 31, 0.06);
-  --chart-grid: var(--border);
+  --chart-grid: rgba(0, 0, 0, 0.08);
 
   /* Type */
   --sans: Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
@@ -74,8 +83,8 @@
 
   /* Shape */
   --r-sm: 4px;
-  --r-md: 6px;
-  --r-lg: 8px;
+  --r-md: 8px;
+  --r-lg: 14px;
   --shadow-xs: 0 1px 2px rgba(16, 16, 20, 0.05);
   --shadow-md: 0 4px 16px rgba(16, 16, 20, 0.08);
   --shadow-lg: 0 16px 48px rgba(16, 16, 20, 0.16);
@@ -94,19 +103,26 @@
 }
 
 :root[data-theme="dark"] {
-  --page: #0f131a;
-  --surface: #161b23;
-  --surface-sunken: #12171e;
-  --surface-hover: #1e2430;
-  --border: #272f3c;
-  --border-strong: #343e4e;
+  --page: #14120f;
+  --page-bg:
+    radial-gradient(ellipse at 25% 15%, rgba(255, 136, 0, 0.06) 0%, transparent 50%),
+    radial-gradient(ellipse at 75% 85%, rgba(120, 110, 100, 0.08) 0%, transparent 50%),
+    #14120f;
+  --surface: rgba(255, 255, 255, 0.06);
+  --surface-solid: rgba(30, 28, 25, 0.96);
+  --surface-sunken: rgba(0, 0, 0, 0.2);
+  --surface-hover: rgba(255, 255, 255, 0.1);
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  --glass-inset: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   --text: #ececee;
-  --text-2: #a9aab2;
-  --text-3: #74757d;
-  --accent: #5b93ee;
-  --accent-hover: #78a8f3;
-  --accent-soft: #1a2638;
-  --accent-ring: rgba(91, 147, 238, 0.4);
+  --text-2: #b0aea8;
+  --text-3: #85827c;
+  --accent: #ff9a2e;
+  --accent-hover: #ffad55;
+  --accent-soft: rgba(255, 154, 46, 0.16);
+  --accent-ring: rgba(255, 154, 46, 0.4);
   --danger: #e05555;
   --danger-hover: #ec6a6a;
   --danger-soft: #3a1c1c;
