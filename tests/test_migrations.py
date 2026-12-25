@@ -9,12 +9,12 @@ from core.app import APPROVED_MIGRATIONS_THROUGH, migrations_to_run
 MIGRATIONS = Path(__file__).resolve().parent.parent / "migrations"
 
 
-def test_new_feature_migrations_are_held_back_by_default(monkeypatch):
+def test_feature_migrations_are_approved_by_default(monkeypatch):
     monkeypatch.delenv("PASO_APPLY_MIGRATIONS_THROUGH", raising=False)
     run, held = migrations_to_run(MIGRATIONS)
-    assert APPROVED_MIGRATIONS_THROUGH == 21
-    assert all(int(f.name[:3]) <= 21 for f in run)
-    assert {f.name[:3] for f in held} >= {"022", "023", "024", "025", "026", "027", "028", "029"}
+    assert APPROVED_MIGRATIONS_THROUGH == 29
+    assert {f.name[:3] for f in run} >= {"022", "023", "024", "025", "026", "027", "028", "029"}
+    assert all(int(f.name[:3]) > 29 for f in held)
 
 
 def test_explicit_approval_runs_them(monkeypatch):
@@ -28,7 +28,7 @@ def test_existing_migrations_still_run_in_order(monkeypatch):
     monkeypatch.delenv("PASO_APPLY_MIGRATIONS_THROUGH", raising=False)
     run, _ = migrations_to_run(MIGRATIONS)
     names = [f.name for f in run]
-    assert names == sorted(names) and names[0].startswith("001") and names[-1].startswith("021")
+    assert names == sorted(names) and names[0].startswith("001") and names[-1].startswith("029")
 
 
 def test_feature_migrations_are_idempotent():
