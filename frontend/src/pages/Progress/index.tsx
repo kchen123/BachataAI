@@ -49,7 +49,7 @@ const DIR: Record<Direction, ReactNode> = {
   steady: <Badge>→ steady</Badge>,
 }
 
-const studioHref = (id: number) => `/studio?open=${id}`
+const studioHref = (id: number) => `/files?open=${id}`
 const today = () => {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -606,7 +606,7 @@ function VideosPanel({ role }: { role: Role }) {
                       <Link to={studioHref(v.video_id)}>{v.title || `#${v.video_id}`}</Link>
                     </td>
                     <td className="nowrap">{(v.date || '').slice(0, 10)}</td>
-                    <td>{v.music_used ? 'yes' : <Link to="/musicality">analyse</Link>}</td>
+                    <td>{v.music_used ? 'yes' : <Link to="/learn/musicality">analyse</Link>}</td>
                     <td className="num">{v.overall ?? '–'}</td>
                     <td>
                       {v.dancers > 1 ? (

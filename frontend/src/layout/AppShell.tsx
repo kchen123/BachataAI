@@ -2,8 +2,7 @@
 // Pages put their tabs into the top bar with <TopbarSlot>.
 import { useQueryClient } from '@tanstack/react-query'
 import {
-  Activity, BookOpen, FlaskConical, GraduationCap, LogOut, MessageSquare, Moon, Music, Settings, Sun, TrendingUp, Trophy,
-  UserRound, Video,
+  FlaskConical, GraduationCap, LogOut, Moon, Settings, Sun, UserRound,
 } from 'lucide-react'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -11,6 +10,7 @@ import { NavLink, Outlet, useNavigate, useSearchParams } from 'react-router-dom'
 import { logout, sessionKey, useSession } from '../api/auth'
 import { Button } from '../ui'
 import { AccountDialog } from './AccountDialog'
+import { DancerIcon } from './DancerIcon'
 import { PasoMark } from './PasoMark'
 import './shell.css'
 
@@ -20,14 +20,8 @@ const NAV: { section: string; items: NavItem[] }[] = [
   {
     section: 'Dance',
     items: [
-      { label: 'Studio', icon: <Video />, to: '/studio' },
-      { label: 'Musicality', icon: <Music />, to: '/musicality' },
-      { label: 'Coach', icon: <MessageSquare />, to: '/coach' },
-      { label: 'Repertoire', icon: <BookOpen />, to: '/repertoire' },
-      { label: 'Arena', icon: <Trophy />, to: '/arena' },
-      { label: 'Pulse', icon: <Activity />, to: '/pulse' },
-      { label: 'Progress', icon: <TrendingUp />, to: '/progress' },
-      { label: 'Academy', icon: <GraduationCap />, to: '/academy' },
+      { label: 'Learn', icon: <GraduationCap />, to: '/learn' },
+      { label: 'Media', icon: <DancerIcon />, to: '/files' },
     ],
   },
   {
@@ -109,7 +103,7 @@ export function AppShell() {
         }}
       >
         <div className="sidebar__brand">
-          <NavLink to="/studio" className="sidebar__logo">
+          <NavLink to="/files" className="sidebar__logo">
             <PasoMark />
             <span className="sidebar__name">PASO</span>
           </NavLink>

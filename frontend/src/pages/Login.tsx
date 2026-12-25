@@ -8,7 +8,7 @@ import './login.css'
 
 // Only same-site relative paths (blocks //evil.com and /\evil.com)
 function safeNext(target: string | null) {
-  return target && target.startsWith('/') && !target.startsWith('//') && !target.startsWith('/\\') ? target : '/studio'
+  return target && target.startsWith('/') && !target.startsWith('//') && !target.startsWith('/\\') ? target : '/files'
 }
 
 export function Login() {

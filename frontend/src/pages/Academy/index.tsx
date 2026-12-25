@@ -489,19 +489,19 @@ function ResultView({ r }: { r: DrillResult }) {
   const links: ReactNode[] = []
   if ((r.needs || []).includes('needs_pose'))
     links.push(
-      <Link key="pose" to={`/studio?open=${vid}`}>
+      <Link key="pose" to={`/files?open=${vid}`}>
         Analyse pose in Studio
       </Link>,
     )
   if ((r.needs || []).includes('needs_music'))
     links.push(
-      <Link key="music" to={`/musicality?video=${vid}`}>
+      <Link key="music" to={`/learn/musicality?video=${vid}`}>
         Analyse the song in Musicality
       </Link>,
     )
   if (vid)
     links.push(
-      <Link key="review" to={`/studio?open=${vid}`}>
+      <Link key="review" to={`/files?open=${vid}`}>
         Review in Studio
       </Link>,
     )

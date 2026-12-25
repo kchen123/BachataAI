@@ -100,18 +100,18 @@ export default function Studio() {
 
   const refresh = () => qc.invalidateQueries({ queryKey: libraryKey })
   const focusQuery = bodyFocus ? `?body_focus=${bodyFocus}` : ''
-  const folderHref = (id: number | null) => (id === null ? `/studio${focusQuery}` : `/folder/${id}${focusQuery}`)
+  const folderHref = (id: number | null) => (id === null ? `/files${focusQuery}` : `/folder/${id}${focusQuery}`)
 
   const pages = library.data?.pages
   const first = pages?.[0]
   const videos = useMemo(() => pages?.flatMap((p) => p.videos) ?? [], [pages])
   const folders = useMemo(() => first?.folders ?? [], [first])
   const crumbs: Crumb[] = first?.breadcrumbs ?? []
-  const folderName = first ? (first.folder?.name ?? 'Studio') : folderId === null ? 'Studio' : ''
+  const folderName = first ? (first.folder?.name ?? 'Media') : folderId === null ? 'Media' : ''
   const parent = crumbs.length >= 2 ? crumbs[crumbs.length - 2] : null
 
   useEffect(() => {
-    document.title = `${folderName || 'Studio'} · Paso`
+    document.title = `${folderName || 'Media'} · Paso`
   }, [folderName])
 
   // ── Analysis jobs ──────────────────────────────────────────────────────────
@@ -183,7 +183,7 @@ export default function Studio() {
               label: parent ? `Move up to ${parent.name}` : 'Move to Studio',
               icon: <CornerLeftUp />,
               onSelect: () =>
-                move(entry, parent?.id ?? null, parent?.name ?? 'Studio').catch((err: Error) =>
+                move(entry, parent?.id ?? null, parent?.name ?? 'Media').catch((err: Error) =>
                   toast({ tone: 'error', title: 'Could not move', detail: err.message }),
                 ),
             },
@@ -285,7 +285,7 @@ export default function Studio() {
   return (
     <div className="studio">
       <TopbarSlot>
-        <Breadcrumbs rootName="Studio" rootHref={folderHref(null)} crumbs={crumbs} href={folderHref} dnd={dnd} />
+        <Breadcrumbs rootName="Media" rootHref={folderHref(null)} crumbs={crumbs} href={folderHref} dnd={dnd} />
       </TopbarSlot>
 
       <Toolbar>
@@ -391,7 +391,7 @@ export default function Studio() {
       {dialog?.kind === 'move' && (
         <MoveDialog
           title={`Move “${entryName(dialog.entry)}”`}
-          rootName="Studio"
+          rootName="Media"
           scope="studio"
           load={loadLevel}
           start={folderId}

@@ -15,5 +15,5 @@ export function RequireLogin() {
 export function RequireAdmin() {
   const session = useSession()
   if (session.isPending) return null
-  return session.data?.is_admin ? <Outlet /> : <Navigate to="/studio" replace />
+  return session.data?.is_admin ? <Outlet /> : <Navigate to="/files" replace />
 }

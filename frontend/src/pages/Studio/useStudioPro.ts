@@ -213,7 +213,7 @@ export function useStudioPro({
       toast((err as Error).message || 'Could not tag the move')
     }
   }
-  const askCoach = () => navigate(`/coach?video=${videoId}&t=${(player()?.currentTime ?? 0).toFixed(2)}`)
+  const askCoach = () => navigate(`/learn/coach?video=${videoId}&t=${(player()?.currentTime ?? 0).toFixed(2)}`)
   const openCompare = () => navigate(`/studio/compare?a=${videoId}`)
   const toggleHelp = () => setHelp((h) => !h)
 

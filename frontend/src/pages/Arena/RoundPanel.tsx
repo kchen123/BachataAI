@@ -236,7 +236,7 @@ export function RoundPanel({ run, onScored }: { run: Run; onScored: (runId: numb
           <div className="arena-form">
             <label className="field">
               <span>
-                Video of this round (upload it in <Link to="/studio">Studio</Link>, then refresh)
+                Video of this round (upload it in <Link to="/files">Media</Link>, then refresh)
               </span>
               <select className="input" value={videoId} onChange={(e) => setVideoId(e.target.value)}>
                 <option value="">Choose a video…</option>

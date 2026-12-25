@@ -104,7 +104,7 @@ const SLIDES: ReactNode[] = [
     <p className="pitch-subhead">Upload a video. Get instant, frame-by-frame analysis of your dance technique.</p>
     <div className="pitch-product-grid">
       {[
-        ['Studio', 'Upload from your phone. Organize by folder — Musicality, Footwork, Turns. Grid/list view, drag-and-drop.'],
+        ['Media', 'Upload from your phone. Organize by folder — Musicality, Footwork, Turns. Grid/list view, drag-and-drop.'],
         ['AI Pose Tracking', 'GPU-accelerated YOLO26x-Pose. 17 keypoints per person, 30+ fps. Tracks lead & follow through the entire video.'],
         ['Metrics Engine', 'Speed, joint angles, body isolation, frame timing. Overlay on video playback. Upper/lower/full body focus zones.'],
         ['Move Matching', 'Select a dance segment, find similar moves across your entire library. Pattern recognition for dance.'],
