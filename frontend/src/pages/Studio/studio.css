@@ -101,9 +101,6 @@
   background: var(--danger-soft);
 }
 
-.studio-focus {
-  display: inline-flex;
-}
 .studio-more {
   display: flex;
   justify-content: center;
@@ -719,10 +716,16 @@
 }
 
 @media (max-width: 720px) {
-  .studio-focus {
-    flex: 1 1 100%;
-  }
   .studio-angles__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* Longer name filter in the Studio toolbar */
+.studio .toolbar > .search {
+  flex: 1 1 520px;
+  max-width: 520px;
+}
+.studio .toolbar > .search .input {
+  width: 100%;
 }
