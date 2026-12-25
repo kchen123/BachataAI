@@ -146,6 +146,6 @@ export const getKbEntry = (key: string) =>
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-export const studioUrl = (vid: number | string, t?: number | null) => `/studio?open=${vid}${t != null ? `&t=${t}` : ''}`
+export const studioUrl = (vid: number | string, t?: number | null) => `/files?open=${vid}${t != null ? `&t=${t}` : ''}`
 export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e))
 export const usd = (v: number | string | null | undefined) => `$${(+(v ?? 0)).toFixed(4)}`

@@ -348,7 +348,7 @@ function VariationList({ state }: { state: Variations }) {
       <ul className="rep-list">
         {state.rows.map((m, i) => (
           <li key={i}>
-            <Link to={`/studio?open=${m.video_id}&a=${m.start_sec.toFixed(2)}&b=${m.end_sec.toFixed(2)}`}>
+            <Link to={`/files?open=${m.video_id}&a=${m.start_sec.toFixed(2)}&b=${m.end_sec.toFixed(2)}`}>
               {m.title} · {fmt(m.start_sec)}–{fmt(m.end_sec)}
             </Link>{' '}
             {m.score !== null && m.score !== undefined && <Badge>{Math.round(m.score)}% similar</Badge>}

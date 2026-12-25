@@ -71,7 +71,7 @@ export default function Landing() {
   const session = useSession()
 
   if (session.isPending) return null
-  if (session.data?.logged_in) return <Navigate to="/studio" replace />
+  if (session.data?.logged_in) return <Navigate to="/files" replace />
 
   return (
     <div className="landing">

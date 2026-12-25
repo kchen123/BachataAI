@@ -142,7 +142,7 @@ function Report({
         <div className="coach-card coach-card--row">
           <Badge tone="warning">No song analysis</Badge>
           <span>
-            Timing and musicality need the song's beat grid. <Link to={`/musicality?video=${vid}`}>Analyse it in Musicality</Link>,
+            Timing and musicality need the song's beat grid. <Link to={`/learn/musicality?video=${vid}`}>Analyse it in Musicality</Link>,
             then regenerate.
           </span>
         </div>

@@ -269,7 +269,7 @@ function ScenePanel() {
   return (
     <div className="fx-page">
       <p className="fx-intro">
-        Your scene, from the songs you analysed on the <Link to="/musicality">Musicality</Link> page.
+        Your scene, from the songs you analysed on the <Link to="/learn/musicality">Musicality</Link> page.
       </p>
       <div className="fx-stats">
         <Stat label="songs analysed" value={s.songs} />

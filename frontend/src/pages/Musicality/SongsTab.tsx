@@ -365,7 +365,7 @@ function SongDetail({
       actions={
         <div className="mus-row">
           {song.video_id && (
-            <Link className="btn btn--secondary btn--sm" to={`/studio?open=${song.video_id}`}>
+            <Link className="btn btn--secondary btn--sm" to={`/files?open=${song.video_id}`}>
               Open in Studio
             </Link>
           )}

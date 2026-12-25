@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AppShell } from './layout/AppShell'
 import { RequireAdmin, RequireLogin } from './RequireLogin'
 import { Login } from './pages/Login'
+import { ToLearn } from './pages/Learn'
 import { ToastProvider } from './ui'
 import './styles/base.css'
 
@@ -13,14 +14,14 @@ const Landing = lazy(() => import('./pages/Landing'))
 const Studio = lazy(() => import('./pages/Studio'))
 const Control = lazy(() => import('./pages/Control'))
 const Compare = lazy(() => import('./pages/Compare'))
-const Musicality = lazy(() => import('./pages/Musicality'))
-const Coach = lazy(() => import('./pages/Coach'))
-const Repertoire = lazy(() => import('./pages/Repertoire'))
-const Arena = lazy(() => import('./pages/Arena'))
-const Pulse = lazy(() => import('./pages/Pulse'))
-const Progress = lazy(() => import('./pages/Progress'))
-const Academy = lazy(() => import('./pages/Academy'))
+const Learn = lazy(() => import('./pages/Learn'))
 const Testing = lazy(() => import('./pages/Testing'))
+
+/** Old /studio, /dance-drive and /d-drive links (bookmarks, ?open= deep links) land on Media with their query kept. */
+function ToMedia() {
+  const { search, hash } = useLocation()
+  return <Navigate to={`/files${search}${hash}`} replace />
+}
 
 try {
   document.documentElement.dataset.theme = localStorage.getItem('theme') === 'dark' ? 'dark' : 'light'
@@ -43,16 +44,21 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/login" element={<Login />} />
             <Route element={<RequireLogin />}>
               <Route element={<AppShell />}>
-                <Route path="/studio" element={<Studio />} />
+                <Route path="/files" element={<Studio />} />
+                <Route path="/studio" element={<ToMedia />} />
+                <Route path="/dance-drive" element={<ToMedia />} />
+                <Route path="/d-drive" element={<ToMedia />} />
                 <Route path="/folder/:folderId" element={<Studio />} />
                 <Route path="/studio/compare" element={<Compare />} />
-                <Route path="/musicality" element={<Musicality />} />
-                <Route path="/coach" element={<Coach />} />
-                <Route path="/repertoire" element={<Repertoire />} />
-                <Route path="/arena" element={<Arena />} />
-                <Route path="/pulse" element={<Pulse />} />
-                <Route path="/progress" element={<Progress />} />
-                <Route path="/academy" element={<Academy />} />
+                <Route path="/learn" element={<Learn />} />
+                <Route path="/learn/:section" element={<Learn />} />
+                <Route path="/musicality" element={<ToLearn section="musicality" />} />
+                <Route path="/coach" element={<ToLearn section="coach" />} />
+                <Route path="/repertoire" element={<ToLearn section="repertoire" />} />
+                <Route path="/arena" element={<ToLearn section="arena" />} />
+                <Route path="/pulse" element={<ToLearn section="pulse" />} />
+                <Route path="/progress" element={<ToLearn section="progress" />} />
+                <Route path="/academy" element={<ToLearn section="academy" />} />
                 <Route element={<RequireAdmin />}>
                   <Route path="/control" element={<Control />} />
                   <Route path="/testing" element={<Testing />} />
