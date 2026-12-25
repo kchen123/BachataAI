@@ -57,15 +57,21 @@ def main():
     os.environ["PASO_LLM_PROVIDER"] = "offline"
     ensure_model()
 
+    import uvicorn
+
     from core.local_lab.app import create_local_app
     app = create_local_app(WORK)
+    if not (ROOT / "frontend" / "dist" / "index.html").is_file():
+        print("WARNING: the React app is not built (frontend/dist is missing), so pages will not load. "
+              "Build it once with: cd frontend && npm install && npm run build")
     url = f"http://127.0.0.1:{args.port}/studio"
     print("\n  PASO local founder build is running:  " + url)
     print("  Data is saved in " + str(WORK) + "  (survives restarts)")
     print("  Close this window or press Ctrl+C to stop.\n")
     if not args.no_browser:
         threading.Timer(1.5, lambda: webbrowser.open(url)).start()
-    app.run(host="127.0.0.1", port=args.port, threaded=True, debug=False, use_reloader=False)
+    # 127.0.0.1 only: the local build must never be reachable from the network
+    uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
 
 
 if __name__ == "__main__":

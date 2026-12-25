@@ -190,7 +190,7 @@ def test_llm_messages_alternate_and_end_with_user():
 
 @pytest.fixture
 def patched(monkeypatch, analysed):
-    import core.api.movement as mv
+    import backend.routers.movement as mv
     from core.musicality import service as music_svc
     result, grid, _ = analysed
     calls = {"movement": 0}
@@ -220,14 +220,15 @@ class FakeProvider:
 
 
 def _use_provider(monkeypatch, provider):
-    import core.api.coach as api
+    import backend.routers.coach as api
     monkeypatch.setattr(api, "get_gateway", lambda sink=None: Gateway(provider, sink))
 
 
 def test_page_and_status(app, users):  # noqa: F811
     c = app.test_client()
     login(c, users["alice"])
-    assert c.get("/coach?video=1&t=2.5").status_code == 200
+    # /coach is a React page now; the page loads its data from the API
+    assert c.get("/api/coach/threads").status_code == 200
     s = c.get("/api/coach/status").get_json()
     assert s["provider"] == "offline" and s["available"] is False
 

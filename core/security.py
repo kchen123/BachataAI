@@ -4,13 +4,24 @@ Users and passwords live in bachata.users (core/adapters/users.py); this module 
 holds the key that signs the login cookie.
 """
 import os
+import secrets
 
 IN_CLOUD = bool(os.environ.get("K_SERVICE"))
 
-# Production (Cloud Run) must get SECRET_KEY from Secret Manager. Locally a fixed dev
-# key is used so logins survive `--reload` restarts.
-SECRET_KEY = os.environ.get("SECRET_KEY") or (None if IN_CLOUD else "bachata-dev-key")
-if not SECRET_KEY:
-    raise RuntimeError("SECRET_KEY is not set")
 
+def load_secret_key() -> str:
+    """Session signing key. Required in production (from Secret Manager via env).
+
+    Locally, falls back to a random per-process key (sessions reset on restart).
+    """
+    key = os.environ.get("SECRET_KEY")
+    if key:
+        return key
+    if os.environ.get("K_SERVICE"):
+        raise RuntimeError("SECRET_KEY must be set in production (mount it from Secret Manager).")
+    print("WARNING: SECRET_KEY not set; using a random development key.")
+    return secrets.token_urlsafe(64)
+
+
+SECRET_KEY = load_secret_key()
 SESSION_COOKIE_SECURE = IN_CLOUD

@@ -1,5 +1,6 @@
 // Studio: the video library (folders and videos, Drive-like), uploads, the pose player and
 // pose analysis. /studio is the top level, /folder/:folderId a folder; ?body_focus= filters videos.
+// Deep links from other pages open a video in the player: /studio?open=<id>&t=<s>[&a=<s>&b=<s>].
 import { useQueryClient } from '@tanstack/react-query'
 import {
   CornerLeftUp, Film, Folder as FolderIcon, FolderInput, FolderOpen, FolderPlus, Pencil, Play, RefreshCw, ScanLine, Star, Trash2,
@@ -15,12 +16,13 @@ import {
 } from '../../ui'
 import { AnalyzeDialog } from './AnalyzeDialog'
 import {
-  cancelAnalysis, createFolder, deleteFolder, deleteVideo, FOCUS_LABEL, formatDate, libraryKey, loadLibrary, moveFolder, moveVideo,
-  renameFolder, renameVideo, startAnalysis, useAppConfig, useLibrary, type AnalyzeBody, type BodyFocus, type Crumb, type Folder,
-  type Video,
+  cancelAnalysis, cardToVideo, createFolder, deleteFolder, deleteVideo, FOCUS_LABEL, formatDate, getStudioVideo, libraryKey, loadLibrary,
+  moveFolder, moveVideo, renameFolder, renameVideo, startAnalysis, useAppConfig, useLibrary, type AnalyzeBody, type BodyFocus, type Crumb,
+  type Folder, type Video,
 } from './api'
 import { useAnalysisJobs, type Job } from './jobs'
 import { cfg } from './pose'
+import type { ProInitial } from './useStudioPro'
 import { UploadDialog } from './UploadDialog'
 import { VideoPlayer } from './VideoPlayer'
 import './studio.css'
@@ -78,6 +80,28 @@ export default function Studio() {
   const setFilter = (q: string) => setFilterState({ folder: folderId, q })
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [playing, setPlaying] = useState<Video | null>(null)
+  const [deepLink, setDeepLink] = useState<{ id: number; initial: ProInitial } | null>(null)
+
+  // Deep link: open the video (ownership is checked by /api/studio/videos/<id>), then seek / loop
+  const openParam = parseInt(search.get('open') ?? '', 10)
+  const handledOpen = useRef<number | null>(null)
+  useEffect(() => {
+    if (!openParam || handledOpen.current === openParam) return
+    handledOpen.current = openParam
+    const num = (k: string) => {
+      const v = parseFloat(search.get(k) ?? '')
+      return isFinite(v) ? v : undefined
+    }
+    const initial: ProInitial = { t: num('t'), a: num('a'), b: num('b') }
+    getStudioVideo(openParam)
+      .then((card) => {
+        setDeepLink({ id: card.id, initial })
+        setPlaying(cardToVideo(card))
+      })
+      .catch(() => {
+        /* not found or not yours: stay on the library, as before */
+      })
+  }, [openParam, search])
 
   const refresh = () => qc.invalidateQueries({ queryKey: libraryKey })
   const focusQuery = bodyFocus ? `?body_focus=${bodyFocus}` : ''
@@ -333,8 +357,12 @@ export default function Studio() {
           video={current}
           hasPose={hasPose(current)}
           config={config}
+          initial={deepLink?.id === current.id ? deepLink.initial : undefined}
           onAnalyze={(video) => setDialog({ kind: 'analyze', video })}
-          onClose={() => setPlaying(null)}
+          onClose={() => {
+            setPlaying(null)
+            setDeepLink(null)
+          }}
         />
       )}
 

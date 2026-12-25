@@ -9,6 +9,7 @@ import { AdminTab } from './AdminTab'
 import { AigcTab } from './AigcTab'
 import { AnalysisTab } from './AnalysisTab'
 import { ConfigTab } from './ConfigTab'
+import { LabTab } from './LabTab'
 import { Mannequin3DTab } from './Mannequin3DTab'
 import { PitchTab } from './PitchTab'
 import './control.css'
@@ -20,6 +21,7 @@ const TABS = [
   { key: 'aigc', label: 'AIGC' },
   { key: 'pitch', label: 'Pitch' },
   { key: '3d', label: '3D' },
+  { key: 'lab', label: 'Lab' },
 ] as const
 type Tab = (typeof TABS)[number]['key']
 const isTab = (v: string | null): v is Tab => TABS.some((t) => t.key === v)
@@ -54,6 +56,7 @@ export default function ControlPage() {
       {panel('aigc', <AigcTab />)}
       {panel('pitch', <PitchTab active={tab === 'pitch'} />)}
       {panel('3d', <Mannequin3DTab active={tab === '3d'} />)}
+      {panel('lab', <LabTab />)}
     </>
   )
 }

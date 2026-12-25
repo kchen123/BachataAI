@@ -4,10 +4,10 @@ import json
 import requests
 from fastapi import APIRouter, Body, Depends, HTTPException
 from pydantic import BaseModel
-from werkzeug.security import generate_password_hash
 
 from backend.deps import require_admin
 from backend.helpers import POSE_SERVICE_URL, empty, pose_auth_headers, public_user, serialize
+from backend.ownership import media_view
 from core.adapters.analyses import AnalysesAdapter
 from core.adapters.repository import get_repo
 from core.adapters.storage import BUCKET_NAME, _get_client as _gcs
@@ -67,7 +67,8 @@ def overview():
         },
         "users": rows,
         "tiers": [serialize(t) for t in tiers],
-        "analyzed_videos": [serialize(v) for v in videos if v.get("has_pose")],
+        # Through media_view: the browser never receives a permanent storage URL
+        "analyzed_videos": [serialize(media_view(v)) for v in videos if v.get("has_pose")],
     }
 
 
@@ -84,9 +85,8 @@ def create_user(body: UserIn):
     password = (body.password or "").strip()
     if not username or not password:
         raise HTTPException(status_code=400, detail="username and password required")
-    role = body.role or "user"
-    if role not in ("admin", "user"):
-        raise HTTPException(status_code=400, detail="invalid role")
+    # Whitelisted roles only; anything else becomes a plain user (as in the Flask version)
+    role = body.role if body.role in ("admin", "user") else "user"
     repo = get_repo()
     users = UsersAdapter(repo)
     if users.get_by_username(username):
@@ -114,10 +114,7 @@ def update_user(user_id: int, body: dict = Body(...), admin_id: int = Depends(re
         users.update_profile(user_id, profile)
 
     if body.get("password"):
-        users.update_profile(user_id, {
-            "password_hash": generate_password_hash(body["password"]),
-            "password_plain": body["password"],
-        })
+        users.set_password(user_id, body["password"])  # hash only; clears any legacy plaintext
 
     if "tier_id" in body:  # present means set (or clear, when null)
         uta = UserTiersAdapter(repo)

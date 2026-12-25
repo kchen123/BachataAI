@@ -157,6 +157,7 @@ export function drawPose({
   config,
   roleLabels,
   filter,
+  overlay,
 }: {
   canvas: HTMLCanvasElement
   video: HTMLVideoElement
@@ -164,27 +165,18 @@ export function drawPose({
   config: AppConfig | undefined
   roleLabels: Record<string, string> | null
   filter: BodyFilter
+  /** Drawn after the skeletons (movement trails and event labels), in the same picture area. */
+  overlay?: (ctx: CanvasRenderingContext2D, rect: PictureRect) => void
 }) {
   const { ctx, width, height } = fitCanvas(canvas)
   if (!width || !height) return
+  const rect = pictureRect(video, width, height)
   const persons = personsAt(frames, video.currentTime)
-  if (!persons.length) return
-
-  // Picture area inside the video box (object-fit: contain)
-  const videoAspect = (video.videoWidth || 1) / (video.videoHeight || 1)
-  const boxAspect = width / height
-  let w: number, h: number, offsetX: number, offsetY: number
-  if (videoAspect > boxAspect) {
-    w = width
-    h = width / videoAspect
-    offsetX = 0
-    offsetY = (height - h) / 2
-  } else {
-    h = height
-    w = height * videoAspect
-    offsetX = (width - w) / 2
-    offsetY = 0
+  if (!persons.length) {
+    overlay?.(ctx, rect)
+    return
   }
+  const { w, h, offsetX, offsetY } = rect
   const X = (p: Keypoint) => offsetX + p.x * w
   const Y = (p: Keypoint) => offsetY + p.y * h
 
@@ -236,6 +228,47 @@ export function drawPose({
 
     drawWeightArrow(ctx, lm, config, w, h, offsetX, offsetY)
   })
+  ctx.shadowBlur = 0
+  ctx.globalAlpha = 1
+  overlay?.(ctx, rect)
+}
+
+/** The picture's area inside a video box of width × height (object-fit: contain), in CSS pixels. */
+export type PictureRect = { w: number; h: number; offsetX: number; offsetY: number }
+
+export function pictureRect(video: HTMLVideoElement, width: number, height: number): PictureRect {
+  const videoAspect = (video.videoWidth || 1) / (video.videoHeight || 1)
+  const boxAspect = width / height
+  if (videoAspect > boxAspect) {
+    const h = width / videoAspect
+    return { w: width, h, offsetX: 0, offsetY: (height - h) / 2 }
+  }
+  const w = height * videoAspect
+  return { w, h: height, offsetX: (width - w) / 2, offsetY: 0 }
+}
+
+/**
+ * (track id, keypoint, time) → canvas position from the pose frames: the frame nearest `t` (within
+ * 0.1 s), the person whose person_id / track_id matches, and the keypoint if it is visible enough.
+ */
+export function makeProjector(frames: Frame[], rect: PictureRect, visibility: number) {
+  return (trackId: number | string, k: number, t: number): [number, number] | null => {
+    if (!frames.length) return null
+    let lo = 0
+    let hi = frames.length - 1
+    while (lo < hi) {
+      const m = (lo + hi) >> 1
+      if (frames[m].timestamp_sec < t) lo = m + 1
+      else hi = m
+    }
+    if (lo > 0 && Math.abs(frames[lo - 1].timestamp_sec - t) < Math.abs(frames[lo].timestamp_sec - t)) lo--
+    const f = frames[lo]
+    if (Math.abs(f.timestamp_sec - t) > 0.1) return null
+    const person = f.persons.find((p) => String(p.person_id ?? p.track_id) === String(trackId))
+    const a = person?.keypoints ? kp(person.keypoints, k) : undefined
+    if (!a || a.visibility < visibility) return null
+    return [rect.offsetX + a.x * rect.w, rect.offsetY + a.y * rect.h]
+  }
 }
 
 /** Lead, follow, person 3, person 4: from the config's rendering.colors. */

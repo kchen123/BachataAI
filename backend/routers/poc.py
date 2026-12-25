@@ -56,4 +56,8 @@ def progress(job_id: str):
     blob = _gcs().bucket(BUCKET_NAME).blob(f"progress/anime-{job_id}.json")
     if not blob.exists():
         return {"status": "pending", "percent": 0, "step": "Waiting..."}
-    return json.loads(blob.download_as_text())
+    data = json.loads(blob.download_as_text())
+    if data.get("result_url"):
+        # Never hand out the permanent storage URL; use the authorised redirect.
+        data["result_url"] = f"/media/anime/{job_id}"
+    return data

@@ -44,6 +44,9 @@ def test_user_searches_only_own_library(app, users, video, lib, searched):  # no
     assert r.status_code == 200
     assert searched["candidates"] == [lib["alice_other"]["id"]]
     assert all(m["title"] != "bob private" for m in r.get_json()["matches"])
+    # Matches link through the authorised media routes, never the storage URL
+    assert [m["gcs_url"] for m in r.get_json()["matches"]] == [f"/media/video/{lib['alice_other']['id']}"]
+    assert BUCKET_PREFIX not in r.get_data(as_text=True)
 
 
 def test_cannot_search_from_another_users_video(app, users, lib, searched):  # noqa: F811

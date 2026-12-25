@@ -182,3 +182,74 @@ export function formatDate(iso: string | null | undefined) {
 }
 
 export const FOCUS_LABEL: Record<BodyFocus, string> = { upper: 'Upper body', lower: 'Lower body', full: 'Full body' }
+
+// ── Studio Pro: deep links, markers, musicality grid, repertoire tags (core/api/studio.py) ────
+
+/** A video as /api/studio/library and /api/studio/videos/<id> give it (authorised /media URLs). */
+export type StudioVideoCard = {
+  id: number
+  title: string
+  folder_id: number | null
+  has_pose: boolean
+  duration_sec?: number | null
+  url: string | null
+  thumbnail_url?: string | null
+  created_at: string | null
+}
+
+export const getStudioVideo = (id: number) => api<StudioVideoCard>(`/api/studio/videos/${id}`)
+
+export const getStudioLibrary = (poseOnly = false) =>
+  api<{ videos: StudioVideoCard[] }>(`/api/studio/library${poseOnly ? '?pose=1' : ''}`)
+
+/** The player's Video shape for a deep-linked card. */
+export const cardToVideo = (c: StudioVideoCard): Video => ({
+  id: c.id,
+  title: c.title,
+  folder_id: c.folder_id,
+  gcs_url: c.url,
+  thumbnail_url: c.thumbnail_url ?? null,
+  has_pose: c.has_pose,
+  created_at: c.created_at,
+})
+
+export type MarkerKind = 'note' | 'highlight' | 'mistake' | 'drill' | 'loop' | 'move'
+
+export type Marker = {
+  id: number
+  video_id: number
+  t_sec: number
+  t_end_sec: number | null
+  kind: MarkerKind
+  label: string | null
+  note: string | null
+  created_at?: string | null
+  updated_at?: string | null
+}
+
+export type MarkerBody = {
+  t_sec?: number
+  t_end_sec?: number | null
+  kind?: MarkerKind
+  label?: string | null
+  note?: string | null
+}
+
+export const listMarkers = (videoId: number) => api<{ markers: Marker[] }>(`/api/videos/${videoId}/markers`)
+export const addMarker = (videoId: number, body: MarkerBody) =>
+  api<Marker>(`/api/videos/${videoId}/markers`, { method: 'POST', json: body })
+export const editMarker = (id: number, body: MarkerBody) => api<Marker>(`/api/markers/${id}`, { method: 'PATCH', json: body })
+export const deleteMarker = (id: number) => api<{ deleted: number }>(`/api/markers/${id}`, { method: 'DELETE' })
+
+export type MusicSection = { start: number; end: number; label?: string | null; kind?: string | null }
+/** Compact Musicality analysis: the beat grid with its 1–8 counts and song sections (estimates). */
+export type MusicGrid = { bpm: number; beats: number[]; counts: number[]; sections?: MusicSection[] }
+
+export const getMusicGrid = (videoId: number) => api<MusicGrid>(`/api/videos/${videoId}/musicality?compact=1`)
+
+export type MoveOption = { key: string; title: string }
+export const getMoves = () => api<{ moves: MoveOption[] }>('/api/knowledge/moves')
+
+export type TagBody = { video_id: number; move_key: string; start_sec: number; end_sec: number | null }
+export const tagMove = (body: TagBody) =>
+  api<{ move?: { added_to_library?: boolean } }>('/api/repertoire/instances', { method: 'POST', json: body })

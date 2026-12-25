@@ -198,7 +198,7 @@ def test_rejects_short_audio(app, users):  # noqa: F811
 
 
 def test_timing_endpoint(app, users, video, song_bytes, monkeypatch):  # noqa: F811
-    import core.api.movement as mv
+    import backend.routers.movement as mv
     result, _ = _movement_and_grid()
     monkeypatch.setattr(mv, "movement_for_video", lambda v, aspect=None: (result, True))
     c = app.test_client()
@@ -209,8 +209,10 @@ def test_timing_endpoint(app, users, video, song_bytes, monkeypatch):  # noqa: F
     assert r.status_code == 200 and len(r.get_json()["dancers"]) == 2
 
 
-def test_musicality_page_renders(app, users):  # noqa: F811
+def test_musicality_songs_api_requires_login(app, users):  # noqa: F811
+    # The /musicality page is a React route now; its song list API is per-user and behind the login.
     c = app.test_client()
+    assert c.get("/api/musicality/songs").status_code == 401
     login(c, users["alice"])
-    r = c.get("/musicality")
-    assert r.status_code == 200 and b"paso_audio.js" in r.data
+    r = c.get("/api/musicality/songs")
+    assert r.status_code == 200 and r.get_json()["songs"] == []

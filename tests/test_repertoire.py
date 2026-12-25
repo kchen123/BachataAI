@@ -154,8 +154,9 @@ def test_requires_login(client):
 
 def test_page_renders(client, users):  # noqa: F811
     login(client, users["alice"])
-    r = client.get("/repertoire")
-    assert r.status_code == 200 and b"Practice today" in r.data
+    # /repertoire is a React page now; its "Practice today" panel comes from /api/repertoire/due
+    r = client.get("/api/repertoire/due")
+    assert r.status_code == 200 and "streak_days" in r.get_json()
 
 
 def test_add_move_unique_and_custom(client, users, db):  # noqa: F811
@@ -247,7 +248,7 @@ def test_instance_validation_and_video_ownership(client, users, video, db):  # n
 
 
 def test_suggestions_endpoint(client, users, video, monkeypatch):  # noqa: F811
-    import core.api.movement as mv
+    import backend.routers.movement as mv
     res = {"dancers": [{"index": 0, "role": "follow"}],
            "events": [{"type": "turn", "t": 5.0, "t_end": 6.0, "dancer": 0, "confidence": 0.9,
                        "data": {"rotation_deg": 360, "direction": "right"}}]}

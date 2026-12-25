@@ -88,19 +88,20 @@ def test_deep_link_video_lookup_checks_ownership(client, users, video):  # noqa:
     assert client.get(f"/api/studio/videos/{video['id']}").get_json()["title"] == "practice"
 
 
-def test_compare_page_renders_and_checks_ownership(client, users, video):  # noqa: F811
+def test_compare_metrics_checks_ownership(client, users, video):  # noqa: F811
+    # The /studio/compare page is a React route now; its data API enforces ownership.
     login(client, users["alice"])
-    r = client.get(f"/studio/compare?a={video['id']}")
-    assert r.status_code == 200 and b"Movement comparison" in r.data
+    r = client.get(f"/api/studio/compare-metrics?a={video['id']}&b={video['id']}")
+    assert r.status_code == 400 and "pose analysis" in r.get_json()["error"]  # no stored pose in FakeDB
     login(client, users["bob"])
-    assert client.get(f"/studio/compare?a={video['id']}").status_code == 404
+    assert client.get(f"/api/studio/compare-metrics?a={video['id']}&b={video['id']}").status_code == 404
 
 
 def test_compare_metrics_uses_stored_pose_only(client, users, video, db, monkeypatch):  # noqa: F811
     from core.movement.schema import to_pose_json
     from core.movement.storage import MemoryCache
     from core.movement.synthetic import basic_couple
-    import core.api.movement as mv
+    import backend.routers.movement as mv
 
     seq, _ = basic_couple(duration=4)
     pose = json.dumps(to_pose_json(seq)).encode()
@@ -117,8 +118,8 @@ def test_compare_metrics_uses_stored_pose_only(client, users, video, db, monkeyp
     assert body["metrics"] and body["dtw_distance"] is not None and body["b"]["dancer"] == 1
 
 
-def test_studio_page_includes_pro_player(client, users, monkeypatch):  # noqa: F811
-    login(client, users["alice"])
-    r = client.get("/studio")
-    assert r.status_code == 200
-    assert b"studio_player.js" in r.data and b"StudioPlayer.attach" in r.data
+def test_studio_apis_require_login(client, video):  # noqa: F811
+    # The /studio page is a React route now; the player's APIs must stay behind the login.
+    assert client.get("/api/studio/library").status_code == 401
+    assert client.get(f"/api/videos/{video['id']}/markers").status_code == 401
+    assert client.post(f"/api/videos/{video['id']}/markers", json={"t_sec": 1}).status_code == 401

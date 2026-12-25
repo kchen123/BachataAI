@@ -4,7 +4,7 @@ until a release is approved (the local dev config points at the production datab
 import re
 from pathlib import Path
 
-from core.app import APPROVED_MIGRATIONS_THROUGH, migrations_to_run
+from core.startup import APPROVED_MIGRATIONS_THROUGH, migrations_to_run
 
 MIGRATIONS = Path(__file__).resolve().parent.parent / "migrations"
 

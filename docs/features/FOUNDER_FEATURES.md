@@ -15,7 +15,7 @@ Tests: `venv/Scripts/python -m pytest tests -q` gives 366 passed, 15 skipped (th
 | 7 | My Progress (skill snapshots, trends, practice log, goals) | `/progress` | `PROGRESS.md` |
 | 8 | Academy (Bachata Foundations + Musicality Intensive, graded drills) | `/academy` | `ACADEMY.md` |
 
-Shared layers: `core/knowledge` (knowledge base and search), `core/insights` (skill profile and findings), `core/llm` (provider-agnostic gateway, offline by default, logs cost), `core/musicality/service.music_for_video`, `core/api/movement.movement_for_video`. Contracts: `BUILD_CONTRACTS.md`.
+Shared layers: `core/knowledge` (knowledge base and search), `core/insights` (skill profile and findings), `core/llm` (provider-agnostic gateway, offline by default, logs cost), `core/musicality/service.music_for_video`, `backend.routers.movement.movement_for_video`. Contracts: `BUILD_CONTRACTS.md`.
 
 All scores are **estimates** from 2D video with stated formulas. They have not been calibrated against instructor ratings, and every page labels them as estimates.
 
@@ -40,7 +40,7 @@ Deleting a video cascades to its markers, audio analyses, reports, move instance
 **Migration gate:** `core/app.py` sets `APPROVED_MIGRATIONS_THROUGH = 21`, so 022–029 are held back on every boot, printed as "held back". The override is env `PASO_APPLY_MIGRATIONS_THROUGH=29`. Reason: local `core/adapters/db.json` points at the **production** Cloud SQL instance, so an ungated `dev.bat` would migrate production.
 
 ## Try it without the cloud
-`venv/Scripts/python scripts/offline_lab.py` serves http://127.0.0.1:5057 (local-only, in-memory DB, synthetic couple video ×2 and a synthetic 130 BPM song). Every page and the main API flows were smoke-tested there on 2026-12-08.
+`paso_local.bat` (or `venv/Scripts/python scripts/paso_local.py`) runs the local founder build (local-only, its own local database and media, synthetic demo). See `docs/FOUNDER_DEMO_GUIDE.md`.
 
 ## Approvals needed before release
 1. **Production migrations 022–029** (Cloud SQL): raise `APPROVED_MIGRATIONS_THROUGH` to 29 or set the env var for the deploy. All are `IF NOT EXISTS` and additive. Rollback: set it back to 21 and redeploy; the tables can stay because they are unused. Cost: negligible.

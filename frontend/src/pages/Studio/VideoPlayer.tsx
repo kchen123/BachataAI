@@ -1,5 +1,6 @@
-// Video player with the pose skeleton drawn on a canvas over the video, and metrics underneath.
-// Analysed videos get a Pose switch, a body-part filter and Re-run; others get Analyze.
+// Video player with the pose skeleton drawn on a canvas over the video, the Studio Pro controls
+// (ProPlayer.tsx) and metrics underneath. Analysed videos get a Pose switch, a body-part filter and
+// Re-run; others get Analyze. Movement overlays (trails, event labels) are drawn with the skeleton.
 import { useQuery } from '@tanstack/react-query'
 import { RefreshCw, ScanLine } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -7,7 +8,11 @@ import { Button, ConfirmDialog, Modal, Switch, toast } from '../../ui'
 import { getPoseData, getRoleLabels, type Video } from './api'
 import { computeMetrics, type Metrics } from './metrics'
 import { MetricsPanel } from './MetricsPanel'
-import { clearCanvas, drawPose, normalizeFrames, personColours, type AppConfig, type BodyFilter, type Frame } from './pose'
+import { drawOverlays } from './movement'
+import { useMovement } from './useMovement'
+import { cfg, clearCanvas, drawPose, makeProjector, normalizeFrames, personColours, type AppConfig, type BodyFilter, type Frame } from './pose'
+import { ProControls, ProStageOverlays } from './ProPlayer'
+import { useStudioPro, type ProAction, type ProInitial } from './useStudioPro'
 
 export function VideoPlayer({
   video,
@@ -15,6 +20,8 @@ export function VideoPlayer({
   config,
   onAnalyze,
   onClose,
+  initial,
+  proActions,
 }: {
   video: Video
   /** Analysis finished for this video (from the list, or a job that just completed). */
@@ -23,8 +30,13 @@ export function VideoPlayer({
   /** Start the dancer picker → analysis flow (the page closes the player once it starts). */
   onAnalyze: (video: Video) => void
   onClose: () => void
+  /** Deep link: start time and A–B loop (/studio?open=<id>&t=&a=&b=). */
+  initial?: ProInitial
+  /** Extra buttons for the Pro bar. */
+  proActions?: ProAction[]
 }) {
   const videoRef = useRef<HTMLVideoElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [poseOn, setPoseOn] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -40,6 +52,10 @@ export function VideoPlayer({
   })
   const roleLabels = roles.data?.labels ?? null
   const colours = useMemo(() => personColours(config), [config])
+  const pro = useStudioPro({ video, videoRef, stageRef, initial })
+  const movement = useMovement(video.id, videoRef)
+  const movementData = movement.data
+  const overlays = movement.overlays
 
   async function togglePose(on: boolean) {
     if (!on) {
@@ -78,7 +94,13 @@ export function VideoPlayer({
     const canvas = canvasRef.current
     if (!poseOn || !frames || !frames.length || !player || !canvas) return
     let raf = 0
-    const draw = () => drawPose({ canvas, video: player, frames, config, roleLabels, filter })
+    const vis = cfg(config, 'rendering', 'visibility_threshold', 0.5)
+    const mc = { lead: colours[0], follow: colours[1], idx: colours }
+    const overlay = movementData
+      ? (ctx: CanvasRenderingContext2D, rect: Parameters<typeof makeProjector>[1]) =>
+          drawOverlays(ctx, movementData, overlays, makeProjector(frames, rect, vis), player.currentTime, mc)
+      : undefined
+    const draw = () => drawPose({ canvas, video: player, frames, config, roleLabels, filter, overlay })
     const loop = () => {
       draw()
       raf = requestAnimationFrame(loop)
@@ -108,7 +130,7 @@ export function VideoPlayer({
       ro.disconnect()
       clearCanvas(canvas)
     }
-  }, [poseOn, frames, config, roleLabels, filter])
+  }, [poseOn, frames, config, roleLabels, filter, movementData, overlays, colours])
 
   const actions = hasPose ? (
     <div className="studio-player__controls">
@@ -142,12 +164,16 @@ export function VideoPlayer({
     <>
       <Modal size="lg" title={<><span className="modal__tag">#{video.id}</span>{video.title}</>} actions={actions} onClose={onClose}>
         <div className="studio-player">
-          <div className="studio-player__stage">
+          <div ref={stageRef} className={`studio-player__stage${pro.mirror ? ' is-mirrored' : ''}`}>
             <video ref={videoRef} className="studio-player__video" src={video.gcs_url ?? ''} controls autoPlay playsInline />
             <canvas ref={canvasRef} className="studio-player__canvas" aria-hidden />
+            <ProStageOverlays pro={pro} />
             {loading && <div className="studio-player__loading">Loading pose data…</div>}
           </div>
-          {poseOn && metrics && <MetricsPanel metrics={metrics} videoRef={videoRef} config={config} colours={colours} />}
+          <ProControls pro={pro} actions={proActions} />
+          {poseOn && metrics && (
+            <MetricsPanel metrics={metrics} videoRef={videoRef} config={config} colours={colours} movement={movement} />
+          )}
         </div>
       </Modal>
       {confirmRerun && (

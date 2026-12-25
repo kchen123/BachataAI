@@ -70,7 +70,7 @@ def needs_capture(existing: dict | None, music_available: bool) -> bool:
 
 def capture_for_video(repo, video: dict, force: bool = False) -> dict | None:
     """Compute and store (upsert) the snapshot for one video. None if the video has no pose analysis."""
-    from core.api.movement import movement_for_video
+    from backend.routers.movement import movement_for_video
     from core.musicality.service import music_for_video
     from core.musicality.timing import timing_report
 

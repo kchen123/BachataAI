@@ -5,9 +5,10 @@ root for every other path.
 
 Run: uvicorn backend.main:app
 """
+from collections.abc import Iterable
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.docs import get_swagger_ui_html
@@ -31,7 +32,9 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-def create_app(run_startup: bool = True) -> FastAPI:
+def create_app(run_startup: bool = True, override_routers: Iterable[APIRouter] = ()) -> FastAPI:
+    """override_routers are matched before every other route (used by the local founder build,
+    core/local_lab, to swap cloud-only endpoints for local ones). Production passes none."""
     # API docs sit behind the login like everything else
     app = FastAPI(title="BachataAI", docs_url=None, redoc_url=None, openapi_url=None,
                   lifespan=lifespan if run_startup else None)
@@ -66,6 +69,8 @@ def create_app(run_startup: bool = True) -> FastAPI:
     def docs():
         return get_swagger_ui_html(openapi_url="/api/openapi.json", title="BachataAI API")
 
+    for extra in override_routers:
+        app.include_router(extra)
     app.include_router(auth.router)
     app.include_router(videos.router)
     app.include_router(analysis.router)
@@ -75,6 +80,11 @@ def create_app(run_startup: bool = True) -> FastAPI:
     for feature in (studio, movement, testing_lab, musicality, knowledge, coach, repertoire, arena, pulse, progress,
                     academy):
         app.include_router(feature.router)
+    # Unknown /media/* paths (e.g. an encoded "../") are a 404, never the React app
+    @app.get("/media/{path:path}", include_in_schema=False)
+    def media_not_found(path: str):
+        raise StarletteHTTPException(404, "not found")
+
     # Must stay last: the React app answers every path the routers above don't
     app.include_router(spa_router())
     return app

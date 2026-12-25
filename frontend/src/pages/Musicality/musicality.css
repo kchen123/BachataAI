@@ -1,0 +1,266 @@
+/* Musicality page. Buttons, cards, tables, stats, badges and dialogs come from the UI kit; this file
+   lays out the tabs and the dark beat-grid player. Colours from tokens.css (translated from features.css). */
+
+.mus-panel[hidden] {
+  display: none;
+}
+.mus-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.mus-intro {
+  margin: 0;
+  max-width: 900px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.mus-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.mus-row--end {
+  align-items: flex-end;
+  gap: var(--sp-4);
+}
+.mus-spacer {
+  flex: 1;
+}
+.mus-muted {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+}
+.mus-small {
+  margin: 0;
+  font-size: var(--fs-xs);
+}
+.mus-p {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+.mus-mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.mus-select {
+  min-width: 280px;
+  max-width: 100%;
+}
+.mus-file {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.mus-section-title {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.mus-h4 {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: var(--sp-3) 0 var(--sp-1);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.mus-h4--flush {
+  margin: 0;
+}
+.mus-empty-row {
+  padding: var(--sp-6) !important;
+  text-align: center;
+  color: var(--text-3);
+}
+.table tbody tr.mus-row--active td {
+  background: var(--accent-soft);
+}
+.mus-list {
+  margin: var(--sp-1) 0 0 18px;
+  padding: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  line-height: 1.55;
+}
+
+/* Stat tiles */
+.mus-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+}
+.mus-stats .stat {
+  flex: 1 1 110px;
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--surface);
+}
+.mus-stats .stat__value {
+  font-size: var(--fs-xl);
+}
+
+/* Small cards (timing per dancer, knowledge entries) */
+.mus-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--sp-3);
+}
+.mus-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  font-size: var(--fs-sm);
+}
+.mus-card h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.mus-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
+}
+@media (max-width: 900px) {
+  .mus-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── Player: dark media context with the beat grid ─────────────────── */
+.mus-player {
+  margin-top: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3) var(--sp-3);
+  background: #14161c;
+  border-radius: var(--r-lg);
+  color: rgba(255, 255, 255, 0.8);
+}
+.mus-player__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-2);
+}
+.mus-pbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.85);
+  font: 500 var(--fs-2xs) / 1 var(--sans);
+  cursor: pointer;
+}
+.mus-pbtn svg {
+  width: 12px;
+  height: 12px;
+}
+.mus-pbtn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+.mus-pbtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.mus-pbtn--on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.mus-ptime {
+  min-width: 92px;
+  font: 400 var(--fs-xs) var(--mono);
+  text-align: center;
+  color: rgba(255, 255, 255, 0.85);
+}
+.mus-pnote {
+  font-size: var(--fs-2xs);
+  color: rgba(255, 255, 255, 0.6);
+}
+.mus-count {
+  min-width: 1ch;
+  font: 700 34px / 1 var(--mono);
+  color: #fff;
+}
+.mus-count--accent {
+  color: var(--chart-4);
+}
+.mus-grid {
+  display: block;
+  width: 100%;
+  height: 120px;
+  cursor: pointer;
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: var(--r-sm);
+}
+.mus-legend {
+  margin-top: var(--sp-1);
+  font-size: var(--fs-2xs);
+  color: rgba(255, 255, 255, 0.6);
+}
+.mus-legend .mus-swatch {
+  margin-left: var(--sp-2);
+}
+.mus-legend .mus-swatch:first-child {
+  margin-left: 0;
+}
+.mus-swatch {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  vertical-align: baseline;
+}
+
+/* Timing */
+.mus-timing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+}
+.mus-hist {
+  display: block;
+  width: 100%;
+  height: 90px;
+}
+
+/* ── Rhythm trainer ────────────────────────────────────────────────── */
+.mus-range {
+  width: 220px;
+  accent-color: var(--accent);
+}
+.mus-trainer {
+  margin: var(--sp-5) 0 var(--sp-2);
+  text-align: center;
+}
+.mus-big-count {
+  font: 700 72px / 1 var(--mono);
+  color: var(--text);
+}
+.mus-big-count--tap {
+  color: var(--chart-4);
+}
+.mus-big-count--break {
+  color: var(--danger);
+}

@@ -17,28 +17,20 @@ import requests
 from fastapi import APIRouter, Body, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
-from backend.deps import current_user_id, require_admin
+from backend.deps import require_admin
 from backend.helpers import POSE_SERVICE_URL, pose_auth_headers
+from backend.ownership import current_user, is_admin, media_view, owned_video_or_404
 from core.adapters.analyses import AnalysesAdapter
 from core.adapters.repository import get_repo
 from core.adapters.storage import BUCKET_NAME, _get_client as _gcs
-from core.adapters.users import UsersAdapter
 from core.adapters.videos import VideosAdapter
 
 router = APIRouter(prefix="/api", tags=["analysis"])
 
 
-def video_for(video_id: int, user_id: int) -> dict:
-    """The video, if the user owns it or is an admin (Control works across all users)."""
-    repo = get_repo()
-    video = VideosAdapter(repo).get(video_id)
-    if not video:
-        raise HTTPException(status_code=404, detail="video not found")
-    if video["user_id"] != user_id:
-        user = UsersAdapter(repo).get(user_id)
-        if not user or user.get("role") != "admin":
-            raise HTTPException(status_code=404, detail="video not found")
-    return video
+def video_for(video_id: int, user: dict) -> dict:
+    """The video, if the user owns it or is an admin (Control works across all users); 404 otherwise."""
+    return owned_video_or_404(video_id, user)
 
 
 def _read_progress(video_id: int) -> dict | None:
@@ -104,9 +96,9 @@ def _sync_db_if_done(video_id: int) -> None:
 # ── Analysis lifecycle ───────────────────────────────────────────────────────
 
 @router.post("/videos/{video_id}/detect")
-def detect_first_frame(video_id: int, user_id: int = Depends(current_user_id)):
+def detect_first_frame(video_id: int, user: dict = Depends(current_user)):
     """Detect people in the first frame, so roles can be labelled before analysis."""
-    video = video_for(video_id, user_id)
+    video = video_for(video_id, user)
     if not video.get("filename"):
         raise HTTPException(status_code=400, detail="video has no file")
     try:
@@ -124,8 +116,8 @@ def detect_first_frame(video_id: int, user_id: int = Depends(current_user_id)):
 
 
 @router.post("/videos/{video_id}/analyze", status_code=202)
-def run_analysis(video_id: int, body: dict | None = Body(default=None), user_id: int = Depends(current_user_id)):
-    video = video_for(video_id, user_id)
+def run_analysis(video_id: int, body: dict | None = Body(default=None), user: dict = Depends(current_user)):
+    video = video_for(video_id, user)
     if not video.get("filename"):
         raise HTTPException(status_code=400, detail="video has no file")
     body = body or {}
@@ -179,8 +171,8 @@ def run_analysis(video_id: int, body: dict | None = Body(default=None), user_id:
 
 
 @router.delete("/videos/{video_id}/analyze")
-def cancel_analysis(video_id: int, user_id: int = Depends(current_user_id)):
-    video_for(video_id, user_id)
+def cancel_analysis(video_id: int, user: dict = Depends(current_user)):
+    video_for(video_id, user)
     try:
         _gcs().bucket(BUCKET_NAME).blob(f"cancel/{video_id}").upload_from_string("1", content_type="text/plain")
     except Exception:
@@ -196,8 +188,8 @@ def cancel_analysis(video_id: int, user_id: int = Depends(current_user_id)):
 
 
 @router.get("/videos/{video_id}/progress")
-def get_progress(video_id: int, user_id: int = Depends(current_user_id)):
-    video_for(video_id, user_id)
+def get_progress(video_id: int, user: dict = Depends(current_user)):
+    video_for(video_id, user)
     prog = _read_progress(video_id)
     if prog:
         if prog.get("status") == "done":
@@ -222,9 +214,9 @@ def get_progress(video_id: int, user_id: int = Depends(current_user_id)):
 
 
 @router.get("/videos/{video_id}/pose-data")
-def pose_data(video_id: int, user_id: int = Depends(current_user_id)):
+def pose_data(video_id: int, user: dict = Depends(current_user)):
     """Stream the pose JSON from GCS."""
-    video_for(video_id, user_id)
+    video_for(video_id, user)
     _sync_db_if_done(video_id)
     analysis = AnalysesAdapter(get_repo()).get_by_video(video_id)
     if not analysis or analysis["status"] != "done":
@@ -246,8 +238,8 @@ def pose_data(video_id: int, user_id: int = Depends(current_user_id)):
 
 
 @router.get("/videos/{video_id}/role-labels")
-def role_labels(video_id: int, user_id: int = Depends(current_user_id)):
-    rl = video_for(video_id, user_id).get("role_labels")
+def role_labels(video_id: int, user: dict = Depends(current_user)):
+    rl = video_for(video_id, user).get("role_labels")
     if isinstance(rl, str):
         try:
             rl = json.loads(rl)
@@ -259,9 +251,9 @@ def role_labels(video_id: int, user_id: int = Depends(current_user_id)):
 # ── Move matching ────────────────────────────────────────────────────────────
 
 @router.post("/videos/{video_id}/compute-features")
-def compute_features(video_id: int, user_id: int = Depends(current_user_id)):
+def compute_features(video_id: int, user: dict = Depends(current_user)):
     """Compute pose feature vectors for move matching."""
-    video = video_for(video_id, user_id)
+    video = video_for(video_id, user)
     if not video.get("has_pose"):
         raise HTTPException(status_code=400, detail="no pose data — run analysis first")
     repo = get_repo()
@@ -280,9 +272,12 @@ def compute_features(video_id: int, user_id: int = Depends(current_user_id)):
 
 
 @router.post("/videos/{video_id}/find-similar")
-def find_similar(video_id: int, body: dict | None = Body(default=None), user_id: int = Depends(current_user_id)):
-    """Find similar move segments across other videos (DTW over pose features)."""
-    video_for(video_id, user_id)
+def find_similar(video_id: int, body: dict | None = Body(default=None), user: dict = Depends(current_user)):
+    """Find similar move segments across other videos (DTW over pose features).
+
+    Users search only their own library; admins (Control page) search all videos.
+    """
+    video_for(video_id, user)
     body = body or {}
     start_sec, end_sec = body.get("start_sec"), body.get("end_sec")
     if start_sec is None or end_sec is None:
@@ -295,8 +290,10 @@ def find_similar(video_id: int, body: dict | None = Body(default=None), user_id:
     if query is None:
         raise HTTPException(status_code=400, detail="no features — compute features first")
 
+    # Users search only their own library; admins (Control page) search all videos.
     va = VideosAdapter(get_repo())
-    candidates = [v["id"] for v in va.select(has_features=True) if v["id"] != video_id]
+    scope = {} if is_admin(user) else {"user_id": user["id"]}
+    candidates = [v["id"] for v in va.select(has_features=True, **scope) if v["id"] != video_id]
     if not candidates:
         return {"matches": [], "message": "no other videos with features"}
 
@@ -314,8 +311,9 @@ def find_similar(video_id: int, body: dict | None = Body(default=None), user_id:
         v = va.get(m["video_id"])
         if v:
             m["title"] = v.get("title", "")
-            m["thumbnail_url"] = v.get("thumbnail_url", "")
-            m["gcs_url"] = v.get("gcs_url", "")
+            mv = media_view(v)  # never the permanent storage URL
+            m["thumbnail_url"] = mv.get("thumbnail_url") or ""
+            m["gcs_url"] = mv.get("gcs_url") or ""
     return {"matches": matches}
 
 

@@ -118,9 +118,13 @@ def test_me_when_logged_out(client):
 # ── ownership ────────────────────────────────────────────────────────────────
 
 @patch("backend.routers.videos.get_repo")
+@patch("backend.ownership.get_repo")
+@patch("backend.ownership.UsersAdapter")
+@patch("backend.ownership.VideosAdapter")
 @patch("backend.routers.videos.VideosAdapter")
-def test_cannot_touch_another_users_video(va, _repo, client):
-    va.return_value.get.return_value = {"id": 9, "user_id": 99}
+def test_cannot_touch_another_users_video(va, own_va, own_ua, _own_repo, _repo, client):
+    own_ua.return_value.get.return_value = {"id": 1, "role": "user"}
+    own_va.return_value.get.return_value = {"id": 9, "user_id": 99}
     client.cookies.update(cookie(1))
     assert client.patch("/api/videos/9", json={"title": "x"}).status_code == 404
     va.return_value.rename.assert_not_called()

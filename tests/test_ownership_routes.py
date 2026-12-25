@@ -8,8 +8,8 @@ import pytest
 
 from test_security import app, db, login, users, video  # noqa: F401  (fixtures)
 
-import core.api.analysis as analysis
-import core.api.videos as videos
+import backend.routers.analysis as analysis
+import backend.routers.videos as videos
 
 
 @pytest.fixture
@@ -46,7 +46,7 @@ VIDEO_ROUTES = [
 def test_other_user_gets_404_on_video_routes(app, db, users, video, no_gcs, method, url, body):  # noqa: F811
     c = app.test_client()
     login(c, users["bob"])
-    r = c.open(url.format(v=video["id"]), method=method, json=body)
+    r = c.open(method, url.format(v=video["id"]), json=body)
     assert r.status_code == 404
     v = db.t("bachata.videos")[video["id"]]
     assert v["title"] == video["title"]  # unchanged, not deleted
@@ -67,7 +67,7 @@ def test_other_user_gets_404_on_folder_routes(app, db, users, folder, method, ur
     login(c, users["bob"])
     if body:
         body = {k: (folder["id"] if v == "{f}" else v) for k, v in body.items()}
-    r = c.open(url.format(f=folder["id"]), method=method, json=body)
+    r = c.open(method, url.format(f=folder["id"]), json=body)
     assert r.status_code == 404
     assert db.t("bachata.folders")[folder["id"]]["name"] == "Alice's folder"
 
@@ -84,3 +84,19 @@ def test_cannot_move_own_video_into_someone_elses_folder(app, db, users, video):
     c = app.test_client()
     login(c, users["alice"])
     assert c.patch(f"/api/videos/{video['id']}/move", json={"folder_id": bobs["id"]}).status_code == 404
+
+
+def test_admin_can_still_manage_any_video(app, db, users, video):  # noqa: F811
+    c = app.test_client()
+    login(c, users["admin"])
+    assert c.patch(f"/api/videos/{video['id']}", json={"title": "Fixed by admin"}).status_code == 200
+    assert db.t("bachata.videos")[video["id"]]["title"] == "Fixed by admin"
+
+
+def test_cannot_create_upload_in_someone_elses_folder(app, db, users, folder):  # noqa: F811
+    c = app.test_client()
+    login(c, users["bob"])
+    assert c.post("/api/videos/upload-url", json={"filename": "a.mp4", "folder_id": folder["id"]}).status_code == 404
+    assert c.patch(f"/api/folders/{folder['id']}/move", json={"folder_id": None}).status_code == 404
+    bobs = db.insert("bachata.folders", name="Bob's", user_id=users["bob"]["id"], parent_id=None)
+    assert c.patch(f"/api/folders/{bobs['id']}/move", json={"folder_id": folder["id"]}).status_code == 404

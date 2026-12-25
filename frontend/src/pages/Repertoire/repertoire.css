@@ -1,0 +1,179 @@
+/* Repertoire page. Buttons, cards, tables, badges and inputs come from the UI kit; this file
+   lays out the tabs (translated from the px-* rules of core/static/css/features.css). */
+
+.rep-panel[hidden] {
+  display: none;
+}
+.rep-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.rep-intro {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.rep-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.rep-spacer {
+  flex: 1;
+}
+.rep-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--sp-3);
+}
+.rep-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-3);
+}
+@media (max-width: 900px) {
+  .rep-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+.rep-muted {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.rep-small {
+  font-size: var(--fs-xs);
+}
+.rep-text p {
+  margin: 0 0 var(--sp-2);
+}
+.rep-list {
+  margin: var(--sp-1) 0 var(--sp-2) 18px;
+  padding: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+.rep-list li + li {
+  margin-top: var(--sp-1);
+}
+.rep-list li {
+  display: list-item;
+}
+.rep-list .btn {
+  margin-left: var(--sp-2);
+}
+.rep-empty {
+  padding: var(--sp-6);
+  text-align: center;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+.rep-h4 {
+  margin: var(--sp-3) 0 var(--sp-1);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.rep-time {
+  min-width: 56px;
+  font: 500 var(--fs-xs) var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+  text-align: center;
+}
+.rep-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.rep-link:hover {
+  text-decoration: underline;
+}
+
+/* Inputs: the kit's .input, plus select / textarea sizing */
+.rep-select {
+  min-width: 160px;
+}
+.rep-wide {
+  min-width: 280px;
+}
+.rep-textarea {
+  width: 100%;
+  height: auto;
+  min-height: 72px;
+  padding: var(--sp-2) 10px;
+  resize: vertical;
+  line-height: 1.5;
+}
+.rep-field {
+  margin-bottom: var(--sp-3);
+}
+
+/* Compact card for lists and the catalogue grid */
+.rep-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--sp-3) 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  font-size: var(--fs-sm);
+}
+.rep-card + .rep-card {
+  margin-top: var(--sp-2);
+}
+.rep-grid > .rep-card + .rep-card {
+  margin-top: 0;
+}
+.rep-card p {
+  margin: 0;
+}
+
+/* Stat strip (same look as the Control page's) */
+.rep-stats {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+}
+.rep-stats .stat {
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--surface);
+}
+.rep-stats .stat__value {
+  font-size: var(--fs-xl);
+}
+@media (max-width: 900px) {
+  .rep-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Table rows that open the move */
+.rep-table tbody tr {
+  cursor: pointer;
+}
+.rep-table .badge + .badge,
+.rep-name .badge {
+  margin-left: 6px;
+}
+
+/* Tagging player */
+.rep-player {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  margin-top: var(--sp-3);
+  background: var(--media-bg);
+  border-radius: var(--r-md);
+}

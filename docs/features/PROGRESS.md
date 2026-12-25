@@ -7,8 +7,8 @@ Skill trends over time from the user's own analysed videos, plus a practice log 
 |---|---|
 | `core/progress/trends.py` | Pure maths: `series`, `trend` (first, latest, best, change, least-squares slope per 30 days, direction), `practice_stats` (12-week heatmap aligned to Monday, streak, 8 weekly totals), `goal_progress` |
 | `core/progress/service.py` | Snapshots (`capture_for_video`, `sync_user`, `points`, `set_dancer`), practice and goal validation and queries |
-| `core/api/progress.py` | Blueprint `progress_bp` (owner-only) |
-| `core/templates/progress.html` | Tabs: Overview (tiles, latest profile bars with formula tooltips, canvas trend chart, skills table), Practice log (heatmap, form, history), Goals, Videos (choose which dancer is you) |
+| `backend/routers/progress.py` | Blueprint `progress_bp` (owner-only) |
+| `frontend/src/pages/Progress/` | Tabs: Overview (tiles, latest profile bars with formula tooltips, canvas trend chart, skills table), Practice log (heatmap, form, history), Goals, Videos (choose which dancer is you) |
 
 ## Snapshots
 `capture_for_video(repo, video)`:

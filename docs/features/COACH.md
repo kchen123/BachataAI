@@ -30,8 +30,8 @@ The provider pill reads either "Offline coach: grounded rules, no AI model" or t
 | `core/coach/engine.py` | Pure logic. `build_bundle(result, music, video, timing)` returns compact, JSON-safe facts (no series or event lists). Also `bundle_key(bundle, provider, model)`, `offline_report(bundle)`, `practice_plan(...)` and `moment_facts(result, music, t)`. |
 | `core/coach/chat.py` | Pure logic. `detect_intent` and `offline_answer(question, bundle, t_sec, moment)`, which returns `{content, intent, grounding}`. Also the LLM prompt: `system_prompt()` holds the rules plus an index of every KB entry (stable, so it can be cached), and `llm_messages(...)` builds the user turn with the bundle JSON and the KB entries that match. |
 | `core/coach/service.py` | Repository access for threads, messages, cached reports and usage totals. |
-| `core/api/coach.py` | Flask routes (`coach_bp`). |
-| `core/templates/coach.html` | The page. |
+| `backend/routers/coach.py` | FastAPI routes. |
+| `frontend/src/pages/Coach/` | The page. |
 
 ## Endpoints (login required; owner only, anyone else gets 404)
 
@@ -47,7 +47,7 @@ The provider pill reads either "Offline coach: grounded rules, no AI model" or t
 | DELETE | `/api/coach/threads/<id>` | Deletes the thread and its messages (user-initiated). |
 | GET | `/api/coach/usage` | Your own LLM calls, tokens and cost, split by feature. |
 
-The Knowledge tab uses `/api/knowledge/search` and `/api/knowledge/entry/<key>` (`core/api/knowledge.py`).
+The Knowledge tab uses `/api/knowledge/search` and `/api/knowledge/entry/<key>` (`backend/routers/knowledge.py`).
 
 ## Tables (migration `024_create_coach.sql`, idempotent)
 

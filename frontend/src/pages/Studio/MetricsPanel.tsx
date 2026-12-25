@@ -1,24 +1,31 @@
 // Metrics under the video: a speed graph per person (click to seek, playhead follows the video)
-// and the current joint angles. Series colours are the skeleton colours, so a line matches its dancer.
-import { useEffect, useRef, useState, type RefObject } from 'react'
+// the current joint angles, and the Movement tab (M1 movement intelligence, MovementPanel.tsx).
+// Series colours are the skeleton colours, so a line matches its dancer.
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Tabs } from '../../ui'
 import { closestAngles, JOINT_ANGLES, type Metrics } from './metrics'
+import { MovementTab } from './MovementPanel'
+import type { MovementState } from './useMovement'
 import { cfg, type AppConfig } from './pose'
 
-type Tab = 'speed' | 'angles'
+type Tab = 'speed' | 'angles' | 'movement'
 
 export function MetricsPanel({
   metrics,
   videoRef,
   config,
   colours,
+  movement,
 }: {
   metrics: Metrics
   videoRef: RefObject<HTMLVideoElement | null>
   config: AppConfig | undefined
   colours: string[]
+  /** Movement analysis state (owned by the player, which also draws its overlays). */
+  movement?: MovementState
 }) {
   const [tab, setTab] = useState<Tab>('speed')
+  const movementColours = useMemo(() => ({ lead: colours[0], follow: colours[1], idx: colours }), [colours])
   const multi = metrics.persons.length > 1
   const names = metrics.persons.map((_, i) => `Person ${i + 1}`)
 
@@ -32,9 +39,10 @@ export function MetricsPanel({
           items={[
             { key: 'speed', label: 'Speed' },
             { key: 'angles', label: 'Angles' },
+            ...(movement ? [{ key: 'movement' as const, label: 'Movement' }] : []),
           ]}
         />
-        {multi && (
+        {multi && tab !== 'movement' && (
           <span className="studio-metrics__legend">
             {names.map((n, i) => (
               <span key={n} className="studio-legend">
@@ -46,7 +54,13 @@ export function MetricsPanel({
         )}
       </div>
       <div className="studio-metrics__body">
-        {tab === 'speed' ? (
+        {tab === 'movement' && movement ? (
+          <MovementTab
+            movement={movement}
+            videoRef={videoRef}
+            colours={movementColours}
+          />
+        ) : tab === 'speed' ? (
           <SpeedGraph metrics={metrics} videoRef={videoRef} config={config} colours={colours} />
         ) : (
           <AnglesGrid metrics={metrics} videoRef={videoRef} colours={colours} names={multi ? names : null} />

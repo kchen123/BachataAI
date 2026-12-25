@@ -1,4 +1,4 @@
-"""Build the real PASO Flask app wired for local founder testing (no cloud, no production).
+"""Build the real PASO FastAPI app wired for local founder testing (no cloud, no production).
 
 - Data: persistent LocalStore file (survives restarts).
 - Media: a local folder acting as the bucket; /media/* redirects to /local-media/<name>.
@@ -7,26 +7,25 @@
 - A single local founder account, auto-signed-in, reachable from 127.0.0.1 only.
 - First run seeds a clearly labelled SYNTHETIC demo (video, pose and rhythm) in its own folder.
 
-Production code is untouched: this module only monkeypatches it inside the local process.
+Production code is untouched: this module only monkeypatches it inside the local process, and
+its routes are passed to backend.main.create_app(override_routers=...), so they are matched
+before the cloud versions and before the React catch-all.
 """
-
-from __future__ import annotations
 
 import json
 import os
 import queue
-import shutil
+import sys
 import threading
 import time
 import traceback
 import uuid
 from pathlib import Path
 
-from flask import abort, jsonify, request, send_from_directory, session
-
 ROOT = Path(__file__).resolve().parents[2]
 SYNTHETIC_FOLDER = "SYNTHETIC DEMO (not real dancing)"
 LOCAL_USERNAME = "founder"
+LOOPBACK = ("127.0.0.1", "::1")
 
 BANNER = """<div id="pasoLocalBadge" style="position:fixed;left:10px;bottom:10px;z-index:40;
 background:rgba(20,20,24,.88);color:#ffb86b;border:1px solid #ffb86b55;border-radius:8px;
@@ -38,7 +37,75 @@ def _pose_model(work: Path) -> Path:
     return work / "models" / "pose_landmarker_full.task"
 
 
+class LocalOnlyMiddleware:
+    """Answer requests from this computer only."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            host = (scope.get("client") or ("", 0))[0]
+            if host not in LOOPBACK:
+                from starlette.responses import PlainTextResponse
+                return await PlainTextResponse("PASO local build is reachable from this computer only",
+                                               403)(scope, receive, send)
+        await self.app(scope, receive, send)
+
+
+class BadgeMiddleware:
+    """Add the 'local founder build' badge to HTML pages."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] != "GET":
+            return await self.app(scope, receive, send)
+        start: dict = {}
+        chunks: list[bytes] = []
+
+        async def wrapped(message):
+            if message["type"] == "http.response.start":
+                ctype = dict(message.get("headers") or []).get(b"content-type", b"")
+                if message["status"] == 200 and ctype.startswith(b"text/html"):
+                    start.update(message)
+                    return
+                return await send(message)
+            if message["type"] == "http.response.body" and start:
+                chunks.append(message.get("body", b""))
+                if message.get("more_body"):
+                    return
+                body = b"".join(chunks)
+                if b"</body>" in body and b"pasoLocalBadge" not in body:
+                    body = body.replace(b"</body>", BANNER.encode() + b"</body>", 1)
+                headers = [(k, v) for k, v in start.get("headers", []) if k.lower() != b"content-length"]
+                headers.append((b"content-length", str(len(body)).encode()))
+                await send({**start, "headers": headers})
+                return await send({"type": "http.response.body", "body": body})
+            return await send(message)
+
+        await self.app(scope, receive, wrapped)
+
+
+def _patch_storage(client) -> None:
+    """Point every loaded module's GCS client at the local bucket."""
+    from core.adapters import storage as storage_mod
+    original = storage_mod._get_client
+    local = lambda: client  # noqa: E731
+    storage_mod._get_client = local
+    for name, mod in list(sys.modules.items()):
+        if mod is None or not name.startswith(("backend", "core")) or name == "core.adapters.storage":
+            continue
+        for attr in ("_gcs", "_gcs_client", "_get_client"):
+            if getattr(mod, attr, None) is original:
+                setattr(mod, attr, local)
+    storage_mod.signed_url = lambda name: f"/local-media/{name}"
+
+
 def create_local_app(work: Path, seed_demo: bool = True):
+    if os.environ.get("K_SERVICE"):
+        raise RuntimeError("The PASO local build must never run on Cloud Run")
     work = Path(work)
     for d in ("data", "media", "models"):
         (work / d).mkdir(parents=True, exist_ok=True)
@@ -46,7 +113,6 @@ def create_local_app(work: Path, seed_demo: bool = True):
     from unittest.mock import MagicMock
 
     from core.adapters import repository as repo_mod
-    from core.adapters import storage as storage_mod
     from core.local_lab.bucket import LocalClient
     from core.local_lab.store import LocalStore
 
@@ -79,102 +145,94 @@ def create_local_app(work: Path, seed_demo: bool = True):
         return list(reversed(out))
     FoldersAdapter.get_breadcrumbs = breadcrumbs
 
+    # ── app (imported only now, so the patches above are in place first) ──
+    os.environ.setdefault("SECRET_KEY", uuid.uuid4().hex + uuid.uuid4().hex)
+    from fastapi import APIRouter, Body, Depends, HTTPException, Request
+    from fastapi.responses import FileResponse, JSONResponse
+
+    from backend.main import create_app
+    from backend.ownership import current_user, owned_folder_or_404, owned_video_or_404
+    from backend.routers import analysis
+    from backend.routers import videos
+    from backend.session import SessionCodec
+
     # ── media ──────────────────────────────────────────────────────────────
     client = LocalClient(work / "media")
     bucket = client.bucket("bachataai-videos")
-    import core.api.admin as admin_api
-    import core.api.analysis as analysis
-    import core.api.media as media
-    import core.api.movement as movement
-    import core.api.poc as poc
-    import core.api.videos as videos
-    import core.pose_features as pose_features
-    storage_mod._get_client = lambda: client
-    for mod in (admin_api, analysis, movement, poc, pose_features):
-        mod._gcs = lambda: client
-    videos._gcs_client = lambda: client
-    media.signed_url = lambda name: f"/local-media/{name}"
+    import core.pose_features  # noqa: F401  (loaded so its client is patched too)
+    _patch_storage(client)
     cfg_blob = bucket.blob("config/app_config.json")
     if not cfg_blob.exists() and (ROOT / "default_app_config.json").exists():
         cfg_blob.upload_from_string((ROOT / "default_app_config.json").read_bytes())
 
-    os.environ.setdefault("SECRET_KEY", uuid.uuid4().hex + uuid.uuid4().hex)
-    from core.app import create_app
-    app = create_app(init_db=False)
-    app.config["PASO_LOCAL"] = True
-    app.config["PASO_LOCAL_STORE"] = store
-    app.config["MAX_CONTENT_LENGTH"] = None
-    app.config["TEMPLATES_AUTO_RELOAD"] = True
-    app.jinja_env.auto_reload = True
-
-    # ── local founder account and session ──────────────────────────────────
+    # ── local founder account, auto-signed-in ──────────────────────────────
     founder = next(iter(store.select("bachata.users", {"username": LOCAL_USERNAME})), None)
     if not founder:
         founder = store.add("bachata.users", {"username": LOCAL_USERNAME, "display_name": "Founder (local)",
                                                "role": "admin", "password_hash": "!local-only-no-login"})
     founder_id = founder["id"]
 
-    def local_session():
-        if request.remote_addr not in ("127.0.0.1", "::1"):
-            return "PASO local build is reachable from this computer only", 403
-        if not session.get("logged_in"):
-            session.update(logged_in=True, user_id=founder_id, username=LOCAL_USERNAME)
-    app.before_request_funcs.setdefault(None, []).insert(0, local_session)
+    class LocalSessions(SessionCodec):
+        def load(self, request):
+            data = super().load(request)
+            if not data.get("logged_in"):
+                data = {"logged_in": True, "user_id": founder_id, "username": LOCAL_USERNAME}
+            return data
 
-    @app.after_request
-    def badge(resp):
-        if resp.mimetype == "text/html" and resp.status_code == 200 and not resp.direct_passthrough:
-            body = resp.get_data(as_text=True)
-            if "</body>" in body and "pasoLocalBadge" not in body:
-                resp.set_data(body.replace("</body>", BANNER + "</body>", 1))
-        return resp
+    local = APIRouter(include_in_schema=False)
 
-    @app.route("/local-media/<path:name>")
-    def local_media(name):
+    @local.get("/local-media/{name:path}")
+    def local_media(name: str, user: dict = Depends(current_user)):
         # Only reachable through /media/* redirects, which already checked ownership.
         # Re-check here so a guessed name can't bypass it.
-        _check_media_owner(store, name, session.get("user_id"))
-        return send_from_directory(work / "media", name, conditional=True, max_age=0)
+        _check_media_owner(store, name, user["id"])
+        try:
+            blob = bucket.blob(name)
+        except ValueError:
+            raise HTTPException(status_code=404, detail="not found")
+        if not blob.exists():
+            raise HTTPException(status_code=404, detail="not found")
+        return FileResponse(blob.path, headers={"Cache-Control": "no-cache"})
 
     # ── uploads (Studio upload button) ─────────────────────────────────────
-    def upload_url():
-        body = request.get_json(silent=True) or {}
-        videos._owned_folder_or_404(body.get("folder_id"))
-        original = body.get("filename", "video.mp4")
-        ext = os.path.splitext(original)[1].lower()
-        if ext not in videos.ALLOWED_EXTS:
-            return jsonify({"error": f"Unsupported format: {ext}"}), 400
+    @local.post("/api/videos/upload-url")
+    def upload_url(body: dict | None = Body(default=None), user: dict = Depends(current_user)):
+        body = body or {}
+        owned_folder_or_404(body.get("folder_id"), user)
+        original = body.get("filename") or "video.mp4"
+        ext, ct = videos.upload_type(original)
         filename = f"uploads/{uuid.uuid4().hex}{ext}"
         title = os.path.splitext(original)[0]
         v = videos.VideosAdapter(videos.get_repo()).create(
-            title, session["user_id"], body.get("folder_id"), filename=filename,
+            title, user["id"], body.get("folder_id"), filename=filename,
             gcs_url=bucket.blob(filename).public_url)
-        return jsonify({"upload_url": f"/local-upload/{v['id']}", "content_type": videos.CONTENT_TYPES.get(ext, "video/mp4"),
-                        "video": videos.serialize(v)}), 200
-    app.view_functions["videos.api_get_upload_url"] = upload_url
+        return {"upload_url": f"/local-upload/{v['id']}", "content_type": ct, "video": videos._row(v)}
 
-    @app.route("/local-upload/<int:video_id>", methods=["PUT"])
-    def local_upload(video_id):
-        v = media._owned_video_or_404(video_id)
+    @local.put("/local-upload/{video_id}")
+    async def local_upload(video_id: int, request: Request, user: dict = Depends(current_user)):
+        v = owned_video_or_404(video_id, user)
         blob = bucket.blob(v["filename"])
         blob.path.parent.mkdir(parents=True, exist_ok=True)
         part = blob.path.with_name(blob.path.name + ".part")
         with open(part, "wb") as f:
-            shutil.copyfileobj(request.stream, f, 1024 * 1024)
+            async for chunk in request.stream():
+                f.write(chunk)
         os.replace(part, blob.path)
         _probe(store, video_id, blob.path)
-        return jsonify({"ok": True})
+        return {"ok": True}
 
     # ── pose analysis on this computer ─────────────────────────────────────
     jobs: "queue.Queue[tuple]" = queue.Queue()
 
-    def run_analysis(video_id):
-        video = media._owned_video_or_404(video_id)
+    @local.post("/api/videos/{video_id}/analyze", status_code=202)
+    def run_analysis(video_id: int, body: dict | None = Body(default=None), user: dict = Depends(current_user)):
+        video = owned_video_or_404(video_id, user)
         if not video.get("filename") or not bucket.blob(video["filename"]).exists():
-            return jsonify({"error": "video has no file"}), 400
+            return JSONResponse({"error": "video has no file"}, status_code=400)
         if not _pose_model(work).exists():
-            return jsonify({"error": "pose model missing: run paso_local.bat once with internet to download it"}), 503
-        body = request.get_json(silent=True) or {}
+            return JSONResponse({"error": "pose model missing: run paso_local.bat once with internet to download it"},
+                                status_code=503)
+        body = body or {}
         for name in (f"cancel/{video_id}", f"progress/{video_id}.json", f"poses/{video_id}.json"):
             b = bucket.blob(name)
             if b.exists():
@@ -192,13 +250,13 @@ def create_local_app(work: Path, seed_demo: bool = True):
         _progress(bucket, video_id, "running", 0, "Queued for pose estimation on this computer")
         jobs.put((video_id, row["id"], int(body.get("max_persons") or 2), int(body.get("sample_every_n") or 2),
                   int(body.get("resolution") or 640), roles))
-        return jsonify({"status": "started", "analysis_id": row["id"], "local_cpu": True}), 202
-    app.view_functions["analysis.api_run_analysis"] = run_analysis
+        return {"status": "started", "analysis_id": row["id"], "local_cpu": True}
 
-    def detect(video_id):
-        media._owned_video_or_404(video_id)
-        return jsonify({"error": "person detection preview is not available in the local build"}), 501
-    app.view_functions["analysis.api_detect_first_frame"] = detect
+    @local.post("/api/videos/{video_id}/detect")
+    def detect(video_id: int, user: dict = Depends(current_user)):
+        owned_video_or_404(video_id, user)
+        return JSONResponse({"error": "person detection preview is not available in the local build"},
+                            status_code=501)
 
     def worker():
         from core.local_lab.pose import Cancelled, analyse_video
@@ -232,6 +290,11 @@ def create_local_app(work: Path, seed_demo: bool = True):
                 jobs.task_done()
     threading.Thread(target=worker, daemon=True, name="paso-local-pose").start()
 
+    app = create_app(run_startup=False, override_routers=[local])
+    app.state.sessions = LocalSessions()
+    app.add_middleware(BadgeMiddleware)
+    app.add_middleware(LocalOnlyMiddleware)  # outermost: checked before anything else
+
     # Analyses left "running" by a previous session can't finish: mark them as errors.
     for a in store.select("bachata.analyses", {"status": "running"}):
         store.update("bachata.analyses", a["id"], {"status": "error"})
@@ -239,24 +302,28 @@ def create_local_app(work: Path, seed_demo: bool = True):
 
     if seed_demo and not store.select("bachata.folders", {"name": SYNTHETIC_FOLDER, "user_id": founder_id}):
         seed_synthetic_demo(store, bucket, founder_id, work)
-    app.config["PASO_LOCAL_FOUNDER_ID"] = founder_id
-    app.config["PASO_LOCAL_JOBS"] = jobs
+    app.state.paso_local = True
+    app.state.paso_local_store = store
+    app.state.paso_local_founder_id = founder_id
+    app.state.paso_local_jobs = jobs
     return app
 
 
 # ── helpers ───────────────────────────────────────────────────────────────
 
 def _check_media_owner(store, name: str, user_id):
+    from fastapi import HTTPException
+
     from core.local_lab.bucket import PREFIX
     if not user_id:
-        abort(404)
+        raise HTTPException(status_code=404, detail="not found")
     user = store.get("bachata.users", user_id)
     if user and user.get("role") == "admin":
         return
     url = PREFIX + name
     rows = store.select("bachata.videos", {"gcs_url": url}) + store.select("bachata.videos", {"thumbnail_url": url})
     if not any(r["user_id"] == user_id for r in rows):
-        abort(404)
+        raise HTTPException(status_code=404, detail="not found")
 
 
 def _progress(bucket, video_id, status, percent, step, **extra):

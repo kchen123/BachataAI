@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from backend.deps import current_user_id
 from backend.helpers import empty, serialize
+from backend.ownership import current_user, media_view, owned_folder_or_404, owned_video_or_404
 from core.adapters.analyses import AnalysesAdapter
 from core.adapters.folders import FoldersAdapter
 from core.adapters.repository import get_repo
@@ -54,18 +55,19 @@ class UploadUrlIn(BaseModel):
     folder_id: int | None = None
 
 
-def own_folder(folder_id: int, user_id: int) -> dict:
-    folder = FoldersAdapter(get_repo()).get(folder_id)
-    if not folder or folder["user_id"] != user_id:
-        raise HTTPException(status_code=404, detail="not found")
-    return folder
+def own_folder(folder_id: int, user: dict) -> dict:
+    """A folder the user owns (admins may manage any); 404 otherwise."""
+    return owned_folder_or_404(folder_id, user)
 
 
-def own_video(video_id: int, user_id: int) -> dict:
-    video = VideosAdapter(get_repo()).get(video_id)
-    if not video or video["user_id"] != user_id:
-        raise HTTPException(status_code=404, detail="not found")
-    return video
+def own_video(video_id: int, user: dict) -> dict:
+    """A video the user owns (admins may manage any); 404 otherwise."""
+    return owned_video_or_404(video_id, user)
+
+
+def _row(video: dict | None) -> dict | None:
+    """A video row as the browser sees it: no permanent storage URLs."""
+    return serialize(media_view(video)) if video else None
 
 
 def _page(user_id: int, folder_id: int | None, offset: int, body_focus: str | None):
@@ -74,18 +76,27 @@ def _page(user_id: int, folder_id: int | None, offset: int, body_focus: str | No
         videos = va.list_by_folder(user_id, folder_id, limit=PAGE_SIZE + 1, offset=offset, body_focus=body_focus)
     else:
         videos = va.list_unfiled(user_id, limit=PAGE_SIZE + 1, offset=offset, body_focus=body_focus)
-    return [serialize(v) for v in videos[:PAGE_SIZE]], len(videos) > PAGE_SIZE
+    return [_row(v) for v in videos[:PAGE_SIZE]], len(videos) > PAGE_SIZE
+
+
+def upload_type(filename: str) -> tuple[str, str]:
+    """(extension, content type) for an upload; 400 for anything that is not a supported video."""
+    ext = os.path.splitext(filename or "")[1].lower()
+    if ext not in ALLOWED_EXTS:
+        raise HTTPException(status_code=400, detail=f"Unsupported format: {ext}")
+    return ext, CONTENT_TYPES[ext]
 
 
 # ── Browse ───────────────────────────────────────────────────────────────────
 
 @router.get("/library")
 def library(folder_id: int | None = None, body_focus: str | None = None,
-            user_id: int = Depends(current_user_id)):
+            user: dict = Depends(current_user)):
     """One folder's view: the folder, its breadcrumbs, subfolders and first page of videos."""
+    user_id = user["id"]
     fa = FoldersAdapter(get_repo())
     if folder_id is not None:
-        folder = own_folder(folder_id, user_id)
+        folder = own_folder(folder_id, user)
         folders = fa.list_children(user_id, folder_id)
         breadcrumbs = fa.get_breadcrumbs(folder_id)
     else:
@@ -108,32 +119,32 @@ def list_videos(offset: int = 0, folder_id: int | None = None, body_focus: str |
 
 
 @router.get("/videos/{video_id}")
-def get_video(video_id: int, user_id: int = Depends(current_user_id)):
-    return serialize(own_video(video_id, user_id))
+def get_video(video_id: int, user: dict = Depends(current_user)):
+    return _row(own_video(video_id, user))
 
 
 # ── Folders ──────────────────────────────────────────────────────────────────
 
 @router.post("/folders", status_code=201)
-def create_folder(body: FolderIn, user_id: int = Depends(current_user_id)):
+def create_folder(body: FolderIn, user: dict = Depends(current_user)):
     if body.parent_id is not None:
-        own_folder(body.parent_id, user_id)
-    return serialize(FoldersAdapter(get_repo()).create(body.name, user_id, body.parent_id))
+        own_folder(body.parent_id, user)
+    return serialize(FoldersAdapter(get_repo()).create(body.name, user["id"], body.parent_id))
 
 
 @router.patch("/folders/{folder_id}")
-def rename_folder(folder_id: int, body: NameIn, user_id: int = Depends(current_user_id)):
-    own_folder(folder_id, user_id)
+def rename_folder(folder_id: int, body: NameIn, user: dict = Depends(current_user)):
+    own_folder(folder_id, user)
     return serialize(FoldersAdapter(get_repo()).rename(folder_id, body.name))
 
 
 @router.patch("/folders/{folder_id}/move")
-def move_folder(folder_id: int, body: MoveIn, user_id: int = Depends(current_user_id)):
-    own_folder(folder_id, user_id)
+def move_folder(folder_id: int, body: MoveIn, user: dict = Depends(current_user)):
+    own_folder(folder_id, user)
     if body.folder_id is not None:
         if body.folder_id == folder_id:
             raise HTTPException(status_code=400, detail="cannot move a folder into itself")
-        own_folder(body.folder_id, user_id)
+        own_folder(body.folder_id, user)
         crumbs = FoldersAdapter(get_repo()).get_breadcrumbs(body.folder_id)
         if any(c["id"] == folder_id for c in crumbs):
             raise HTTPException(status_code=400, detail="cannot move a folder into its own subfolder")
@@ -141,8 +152,8 @@ def move_folder(folder_id: int, body: MoveIn, user_id: int = Depends(current_use
 
 
 @router.delete("/folders/{folder_id}")
-def delete_folder(folder_id: int, user_id: int = Depends(current_user_id)):
-    own_folder(folder_id, user_id)
+def delete_folder(folder_id: int, user: dict = Depends(current_user)):
+    own_folder(folder_id, user)
     FoldersAdapter(get_repo()).delete(folder_id)
     return empty()
 
@@ -150,23 +161,21 @@ def delete_folder(folder_id: int, user_id: int = Depends(current_user_id)):
 # ── Videos ───────────────────────────────────────────────────────────────────
 
 @router.post("/videos", status_code=201)
-def create_video(body: VideoIn, user_id: int = Depends(current_user_id)):
+def create_video(body: VideoIn, user: dict = Depends(current_user)):
     if body.folder_id is not None:
-        own_folder(body.folder_id, user_id)
-    return serialize(VideosAdapter(get_repo()).create(body.title, user_id, body.folder_id))
+        own_folder(body.folder_id, user)
+    return _row(VideosAdapter(get_repo()).create(body.title, user["id"], body.folder_id))
 
 
 @router.post("/videos/upload-url")
-def upload_url(body: UploadUrlIn, user_id: int = Depends(current_user_id)):
+def upload_url(body: UploadUrlIn, user: dict = Depends(current_user)):
     """Create the video row and a resumable GCS upload session for a direct browser upload."""
-    ext = os.path.splitext(body.filename)[1].lower()
-    if ext not in ALLOWED_EXTS:
-        raise HTTPException(status_code=400, detail=f"Unsupported format: {ext}")
+    user_id = user["id"]
     if body.folder_id is not None:
-        own_folder(body.folder_id, user_id)
+        own_folder(body.folder_id, user)
+    ext, ct = upload_type(body.filename)
 
     filename = f"{uuid.uuid4().hex}{ext}"
-    ct = CONTENT_TYPES.get(ext, "video/mp4")
     gcs_url = f"https://storage.googleapis.com/{BUCKET_NAME}/{filename}"
 
     credentials, _ = google.auth.default()
@@ -190,30 +199,33 @@ def upload_url(body: UploadUrlIn, user_id: int = Depends(current_user_id)):
         warning = f"Video '{title}' already exists in this folder"
     video = va.create(title, user_id, body.folder_id, filename=filename, gcs_url=gcs_url)
 
-    result = {"upload_url": init.headers["Location"], "content_type": ct, "video": serialize(video)}
+    result = {"upload_url": init.headers["Location"], "content_type": ct, "video": _row(video)}
     if warning:
         result["warning"] = warning
     return result
 
 
 @router.patch("/videos/{video_id}")
-def rename_video(video_id: int, body: TitleIn, user_id: int = Depends(current_user_id)):
-    own_video(video_id, user_id)
-    return serialize(VideosAdapter(get_repo()).rename(video_id, body.title))
+def rename_video(video_id: int, body: TitleIn, user: dict = Depends(current_user)):
+    own_video(video_id, user)
+    return _row(VideosAdapter(get_repo()).rename(video_id, body.title))
 
 
 @router.patch("/videos/{video_id}/move")
-def move_video(video_id: int, body: MoveIn, user_id: int = Depends(current_user_id)):
-    own_video(video_id, user_id)
+def move_video(video_id: int, body: MoveIn, user: dict = Depends(current_user)):
+    video = own_video(video_id, user)
     if body.folder_id is not None:
-        own_folder(body.folder_id, user_id)
-    return serialize(VideosAdapter(get_repo()).move(video_id, body.folder_id))
+        folder = own_folder(body.folder_id, user)
+        # Never into another user's folder (an admin moving someone's video keeps it in their tree)
+        if folder["user_id"] != video["user_id"]:
+            raise HTTPException(status_code=404, detail="not found")
+    return _row(VideosAdapter(get_repo()).move(video_id, body.folder_id))
 
 
 @router.delete("/videos/{video_id}")
-def delete_video(video_id: int, user_id: int = Depends(current_user_id)):
+def delete_video(video_id: int, user: dict = Depends(current_user)):
     """Delete the video, its files in GCS (video, thumbnail, poses, progress) and its analyses."""
-    video = own_video(video_id, user_id)
+    video = own_video(video_id, user)
     repo = get_repo()
     bucket = _gcs_client().bucket(BUCKET_NAME)
     prefix = f"https://storage.googleapis.com/{BUCKET_NAME}/"
@@ -237,15 +249,16 @@ def delete_video(video_id: int, user_id: int = Depends(current_user_id)):
 
 
 @router.post("/videos/{video_id}/thumbnail")
-def make_thumbnail(video_id: int, user_id: int = Depends(current_user_id)):
-    video = own_video(video_id, user_id)
+def make_thumbnail(video_id: int, user: dict = Depends(current_user)):
+    video = own_video(video_id, user)
     if not video.get("gcs_url"):
-        raise HTTPException(status_code=404, detail="video has no file")
+        raise HTTPException(status_code=404, detail="not found")
     thumb_url = generate_thumbnail(video["gcs_url"])
     if not thumb_url:
-        raise HTTPException(status_code=500, detail="thumbnail failed")
+        raise HTTPException(status_code=500, detail="failed")
     get_repo().update("bachata.videos", video_id, {"thumbnail_url": thumb_url})
-    return {"thumbnail_url": thumb_url}
+    # The authorised redirect, never the storage URL
+    return {"thumbnail_url": f"/media/thumb/{video_id}"}
 
 
 # ── App config (rendering params for the player) ─────────────────────────────

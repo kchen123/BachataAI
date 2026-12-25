@@ -139,7 +139,7 @@ def test_failed_attempt_does_not_count_and_self_report_is_distinct():
 
 @pytest.fixture
 def services(monkeypatch, synth):
-    import core.api.movement as mv
+    import backend.routers.movement as mv
     import core.musicality.service as ms
     state = {"result": synth, "music": _grid()}
     monkeypatch.setattr(mv, "movement_for_video", lambda v, aspect=None: (state["result"], True))
@@ -155,7 +155,7 @@ def _first_two_lessons():
 def test_page_and_catalog(app, users):
     c = app.test_client()
     login(c, users["alice"])
-    assert c.get("/academy").status_code == 200
+    assert c.get("/api/academy/progress").status_code == 200  # /academy page is the React app now
     j = c.get("/api/academy/courses").get_json()
     assert {x["key"] for x in j["courses"]} >= {C, "musicality-intensive"}
     assert all(x["enrolled"] is False for x in j["courses"])
