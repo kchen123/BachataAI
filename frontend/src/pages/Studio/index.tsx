@@ -11,7 +11,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { TopbarSlot } from '../../layout/AppShell'
 import {
   Badge, Breadcrumbs, Button, ConfirmDialog, EmptyState, EntryBrowser, EntrySkeleton, filterByName, MoveDialog, NameDialog,
-  SearchInput, Segmented, SortSelect, sortEntries, toast, Toolbar, useBrowserPrefs, useFolderDnd, ViewToggle, type BrowserEntry,
+  SearchInput, sortEntries, toast, Toolbar, useBrowserPrefs, useFolderDnd, ViewToggle, type BrowserEntry,
   type BrowserView, type MenuItem, type PickerLevel,
 } from '../../ui'
 import { AnalyzeDialog } from './AnalyzeDialog'
@@ -34,12 +34,6 @@ try {
   /* storage blocked */
 }
 
-const FOCUS_FILTERS: { key: '' | BodyFocus; label: string }[] = [
-  { key: '', label: 'All' },
-  { key: 'upper', label: 'Upper' },
-  { key: 'lower', label: 'Lower' },
-  { key: 'full', label: 'Full' },
-]
 const isFocus = (v: string | null): v is BodyFocus => v === 'upper' || v === 'lower' || v === 'full'
 
 /** One level of the folder tree for the "Move to…" picker. */
@@ -73,7 +67,8 @@ export default function Studio() {
   const library = useLibrary(folderId, bodyFocus)
   const config = useAppConfig().data
 
-  const { view, setView, sort, setSort } = useBrowserPrefs('studio')
+  const { view, setView } = useBrowserPrefs('studio')
+  const sort = 'name-asc' as const
   // The name filter belongs to the folder it was typed in
   const [filterState, setFilterState] = useState({ folder: folderId, q: '' })
   const filter = filterState.folder === folderId ? filterState.q : ''
@@ -263,11 +258,11 @@ export default function Studio() {
 
   const newButtons = (
     <>
-      <Button icon={<FolderPlus />} onClick={() => setDialog({ kind: 'new-folder' })} disabled={!first}>
-        New folder
+      <Button icon={<FolderPlus />} onClick={() => setDialog({ kind: 'new-folder' })} disabled={!first} title="New folder">
+        Folder
       </Button>
-      <Button variant="primary" icon={<Upload />} onClick={() => setDialog({ kind: 'upload' })} disabled={!first}>
-        Upload videos
+      <Button icon={<Upload />} onClick={() => setDialog({ kind: 'upload' })} disabled={!first} title="Upload videos">
+        Upload
       </Button>
     </>
   )
@@ -296,10 +291,6 @@ export default function Studio() {
       <Toolbar>
         <SearchInput value={filter} onChange={setFilter} placeholder="Filter by name" />
         <div className="toolbar__group toolbar__group--grow">
-          <span className="studio-focus" title="Body focus (from pose analysis)">
-            <Segmented value={bodyFocus} onChange={setFocus} items={FOCUS_FILTERS} />
-          </span>
-          <SortSelect value={sort} onChange={setSort} />
           <ViewToggle value={view} onChange={setView} />
         </div>
         <div className="toolbar__group toolbar__group--grow">{newButtons}</div>
