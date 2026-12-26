@@ -95,7 +95,7 @@ export function ReportTab({
           <span className="coach-spacer" />
           {report && (
             <Link className="btn btn--secondary btn--sm" to={studioUrl(report.vid)}>
-              Open in Studio
+              Open in Media
             </Link>
           )}
         </div>
@@ -123,7 +123,7 @@ function Report({
         <p className="coach-p">{d.message}</p>
         <div>
           <Link className="btn btn--secondary btn--sm" to={studioUrl(vid)}>
-            Open in Studio
+            Open in Media
           </Link>
         </div>
       </div>
@@ -258,7 +258,7 @@ function Dancer({
             </dl>
             <div className="coach-row">
               <Link className="btn btn--secondary btn--sm" to={studioUrl(vid)}>
-                Open in Studio
+                Open in Media
               </Link>
               <Button size="sm" onClick={() => onAsk(Number(vid), `How do I improve my ${c.skill_label.toLowerCase()}?`)}>
                 Ask the coach

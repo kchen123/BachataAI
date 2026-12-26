@@ -12,7 +12,7 @@ import './musicality.css'
 const TABS = [
   { key: 'songs', label: 'Songs' },
   { key: 'trainer', label: 'Rhythm trainer' },
-  { key: 'learn', label: 'Learn' },
+  { key: 'learn', label: 'Basics' },
 ] as const
 type Tab = (typeof TABS)[number]['key']
 

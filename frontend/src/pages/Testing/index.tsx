@@ -501,7 +501,7 @@ export default function TestingPage() {
           ) : (
             <>
               <div className="tst-controls">
-                <label className="tst-ctl" title="Pose JSON exported from Studio (/api/videos/<id>/pose-data)">
+                <label className="tst-ctl" title="Pose JSON exported from Media (/api/videos/<id>/pose-data)">
                   Pose JSON <input ref={poseFileRef} type="file" accept=".json,application/json" />
                 </label>
                 <label className="tst-ctl" title="Optional: the matching local video. It is played in your browser only and never uploaded.">

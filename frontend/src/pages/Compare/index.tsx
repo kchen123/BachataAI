@@ -299,7 +299,7 @@ export default function ComparePage() {
   return (
     <div className="compare">
       <TopbarSlot>
-        <Breadcrumbs rootName="Studio" rootHref="/studio" crumbs={[{ id: 0, name: 'Compare' }]} href={() => '/studio/compare'} />
+        <Breadcrumbs rootName="Media" rootHref="/files" crumbs={[{ id: 0, name: 'Compare' }]} href={() => '/studio/compare'} />
       </TopbarSlot>
 
       <p className="compare-intro">
@@ -442,7 +442,7 @@ export default function ComparePage() {
       >
         {result.state === 'idle' && (
           <p className="muted compare-note">
-            Both videos need a pose analysis (Analyze in Studio). The comparison time-aligns the two performances (DTW) and lists where the
+            Both videos need a pose analysis (Analyze in Media). The comparison time-aligns the two performances (DTW) and lists where the
             body mechanics differ most. Film both from a similar angle for a fair comparison.
           </p>
         )}

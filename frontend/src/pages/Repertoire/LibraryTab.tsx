@@ -322,7 +322,7 @@ function MoveDetail({ move: m, onClose }: { move: Move; onClose: () => void }) {
             ))}
           </ul>
         ) : (
-          <p className="rep-empty">Not tagged in any video yet. Use “Tag videos” or the Tag move button in Studio.</p>
+          <p className="rep-empty">Not tagged in any video yet. Use “Tag videos” or the Tag move button in Media.</p>
         )}
       </Card>
       {confirmRemove && (
