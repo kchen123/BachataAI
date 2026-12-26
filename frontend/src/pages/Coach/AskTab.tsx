@@ -264,7 +264,7 @@ function MessageMeta({ m, videoId, onKb }: { m: Message; videoId: number | null;
   if (g.moment && videoId != null)
     bits.push(
       <>
-        Moment <Link to={studioUrl(videoId, g.moment.t_sec)}>{g.moment.t_sec}s in Studio</Link>
+        Moment <Link to={studioUrl(videoId, g.moment.t_sec)}>{g.moment.t_sec}s in Media</Link>
       </>,
     )
   if (g.kb && g.kb.length)

@@ -178,7 +178,7 @@ function TagPlayer({
       const msg = errorMessage(e)
       onVariations({
         kind: 'error',
-        text: /no features/i.test(msg) ? 'This video has no pose features yet. Run the pose analysis in Studio first, then try again.' : msg,
+        text: /no features/i.test(msg) ? 'This video has no pose features yet. Run the pose analysis in Media first, then try again.' : msg,
       })
     }
   }
@@ -279,7 +279,7 @@ function VideoLists({ videoId, seek, variations }: { videoId: number; seek: (t: 
                   </button>{' '}
                   <b>{t.move_name}</b> {t.source === 'suggested' && <Badge>from suggestion</Badge>}{' '}
                   <Link className="rep-small" to={t.studio_url}>
-                    Open in Studio
+                    Open in Media
                   </Link>
                   <Button size="sm" onClick={() => removeTag(t.id)}>
                     Remove

@@ -490,7 +490,7 @@ function ResultView({ r }: { r: DrillResult }) {
   if ((r.needs || []).includes('needs_pose'))
     links.push(
       <Link key="pose" to={`/files?open=${vid}`}>
-        Analyse pose in Studio
+        Analyse pose in Media
       </Link>,
     )
   if ((r.needs || []).includes('needs_music'))
@@ -502,7 +502,7 @@ function ResultView({ r }: { r: DrillResult }) {
   if (vid)
     links.push(
       <Link key="review" to={`/files?open=${vid}`}>
-        Review in Studio
+        Review in Media
       </Link>,
     )
   return (

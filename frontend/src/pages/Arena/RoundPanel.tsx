@@ -130,7 +130,7 @@ export function RoundPanel({ run, onScored }: { run: Run; onScored: (runId: numb
       }
       if (el >= limit) {
         stop()
-        setInfo('Time! Upload your video in Studio, then link it here.')
+        setInfo('Time! Upload your video in Media, then link it here.')
         return
       }
       raf.current = requestAnimationFrame(tick)

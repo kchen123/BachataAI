@@ -51,7 +51,7 @@ export function PracticeTab({
     <div className="arena-page">
       <p className="arena-intro">
         Practise like a Jack &amp; Jill: PASO draws a song you don't choose, a role, a spotlight challenge and a time limit. Dance, film it,
-        upload it in Studio, link it here and get a judge-style <b>practice estimate</b>. Not official judging.
+        upload it in Media, link it here and get a judge-style <b>practice estimate</b>. Not official judging.
       </p>
 
       <div className="arena-grid-2">

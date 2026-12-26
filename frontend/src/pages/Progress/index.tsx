@@ -250,7 +250,7 @@ function LatestCard({ data }: { data: Overview }) {
     return (
       <Card title="Latest profile">
         <div className="fx-empty">
-          No analysed videos tracked yet. Analyse a video in Studio (and its song in Musicality), then press <b>Sync my videos</b>.
+          No analysed videos tracked yet. Analyse a video in Media (and its song in Musicality), then press <b>Sync my videos</b>.
         </div>
       </Card>
     )

@@ -1,3 +1,82 @@
-.learn__sections {
-  margin-bottom: var(--sp-4);
+/* Learn: page on the left, section sidebar on the right (glass, like the main sidebar). */
+.learn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 184px;
+  gap: var(--sp-3);
+  align-items: start;
+}
+.learn__page {
+  min-width: 0;
+}
+.learn__picker {
+  display: none;
+}
+.learn__rail {
+  position: sticky;
+  top: 8px;
+  /* Full height of the page area: viewport minus the shell padding, top bar and content top padding */
+  height: calc(100dvh - var(--topbar-h) - 2 * var(--sp-2) - 8px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: 12px 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  box-shadow: var(--glass-shadow), var(--glass-inset);
+}
+.learn__group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.learn__group-title {
+  padding: 0 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.learn__link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--r-md);
+  color: var(--text-2);
+  font-weight: 500;
+}
+.learn__link svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.learn__link:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+  text-decoration: none;
+}
+.learn__link.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* Narrow screens: the sidebar becomes a dropdown above the page. */
+@media (max-width: 900px) {
+  .learn {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .learn__rail {
+    display: none;
+  }
+  .learn__picker {
+    display: block;
+    width: 100%;
+    max-width: 320px;
+  }
 }
