@@ -1,8 +1,8 @@
 """Founders' shared to-do list (admin only), stored as an HTML file in GCS.
 
-GET    /api/admin/todo             {items: [{id, text, done}]}
-POST   /api/admin/todo             {text}            add an item
-PATCH  /api/admin/todo/{item_id}   {done?, text?}    tick / rename
+GET    /api/admin/todo             {items: [{id, for, title, description, done, text}]}   (text = title)
+POST   /api/admin/todo             {title, description?, for?}       add a task ("text" accepted for title)
+PATCH  /api/admin/todo/{item_id}   {done?, title?, description?, for?}   tick / edit
 DELETE /api/admin/todo/{item_id}
 GET    /api/admin/todo/guidelines  {html}            the guidelines page (a default until saved)
 PUT    /api/admin/todo/guidelines  {html}            replace it
@@ -53,7 +53,8 @@ def list_items():
 def add_item(body: dict = Body(default_factory=dict)):
     with _lock:
         try:
-            items = todo.add(_load(), body.get("text"))
+            items = todo.add(_load(), body.get("title", body.get("text")),
+                             body.get("description") or "", body.get("for") or "")
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
         _save(items)
@@ -83,7 +84,9 @@ def put_guidelines(body: dict = Body(default_factory=dict)):
 def update_item(item_id: str, body: dict = Body(default_factory=dict)):
     with _lock:
         try:
-            items = todo.update(_load(), item_id, done=body.get("done"), text=body.get("text"))
+            items = todo.update(_load(), item_id, done=body.get("done"),
+                                title=body.get("title", body.get("text")),
+                                description=body.get("description"), for_=body.get("for"))
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
         if items is None:

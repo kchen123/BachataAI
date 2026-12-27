@@ -1,97 +1,166 @@
-"""Founders' shared to-do list, stored as one plain HTML file (GCS: founders/todo.html).
+"""Founders' shared task table, stored as one plain HTML file (GCS: founders/todo.html).
 
-The file is the source of truth, so it can be edited by hand without a deploy:
-each item is an <li> inside the list; class="done" marks it ticked. data-id is
-added automatically to items that lack one. Pure logic only (no GCS, no FastAPI).
+The file is the source of truth, so it can be edited by hand without a deploy.
+One <tr> per task in the table body, with three cells in order: For, Title, Description.
+class="done" on the <tr> marks it ticked. data-id is added automatically to rows that
+lack one. The older list format (<li>Haseeb: text</li>) is still read, so earlier files keep
+working. Pure logic only (no GCS, no FastAPI).
 """
 from __future__ import annotations
 
 import html
+import re
 import secrets
 from html.parser import HTMLParser
 
 BLOB_NAME = "founders/todo.html"
-MAX_TEXT = 500
+PEOPLE = ("KC", "Haseeb")
+MAX_TEXT = 500          # title
+MAX_DESCRIPTION = 4000
+MAX_FOR = 40
 MAX_ITEMS = 500
 
 _HEAD = """<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>PASO founders to-do</title>
+<title>PASO tasks</title>
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
-  li { margin: .35rem 0; }
-  li.done { text-decoration: line-through; color: #888; }
+  body { font-family: system-ui, sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 1rem; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; vertical-align: top; padding: .4rem .6rem; border-bottom: 1px solid #ddd; }
+  tr.done td { text-decoration: line-through; color: #888; }
 </style>
 </head>
 <body>
-<h1>PASO founders to-do</h1>
-<!-- One <li> per task. Add class="done" to tick it off. The app keeps data-id. -->
-<ul id="todo">
+<h1>PASO tasks</h1>
+<!-- One <tr> per task: For, Title, Description. Add class="done" to tick it off. The app keeps data-id. -->
+<table id="tasks">
+<thead><tr><th>For</th><th>Title</th><th>Description</th></tr></thead>
+<tbody>
 """
-_TAIL = """</ul>
+_TAIL = """</tbody>
+</table>
 </body>
 </html>
 """
+
+_PREFIX = re.compile(r"^\s*(" + "|".join(PEOPLE) + r")\s*:\s*(.+)$", re.I | re.S)
 
 
 def new_id() -> str:
     return secrets.token_hex(4)
 
 
-class _ItemParser(HTMLParser):
-    """Collect the text of every top-level <li> (nested tags contribute their text)."""
+def _norm(s: str) -> str:
+    return " ".join((s or "").split())
+
+
+def _person(value: str) -> str:
+    """Canonical spelling for known people ("haseeb" -> "Haseeb"); other values kept as given."""
+    v = _norm(value)[:MAX_FOR]
+    for p in PEOPLE:
+        if v.lower() == p.lower():
+            return p
+    return v
+
+
+def _item(item_id: str, for_: str, title: str, description: str, done: bool) -> dict:
+    title = _norm(title)[:MAX_TEXT]
+    return {"id": item_id, "for": _person(for_), "title": title,
+            "description": _norm(description)[:MAX_DESCRIPTION], "done": bool(done),
+            "text": title}  # "text": the earlier field name, kept for compatibility
+
+
+class _Parser(HTMLParser):
+    """Rows of the task table (<tr> with <td> cells) and legacy <li> items."""
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.items: list[dict] = []
-        self._depth = 0
-        self._cur: dict | None = None
+        self._row: dict | None = None    # current <tr>: id, done, cells
+        self._cell: list[str] | None = None
+        self._li: dict | None = None
+        self._li_depth = 0
+
+    @staticmethod
+    def _flags(attrs):
+        a = dict(attrs)
+        classes = (a.get("class") or "").split()
+        done = "done" in classes or a.get("data-done") in ("1", "true", "")
+        return (a.get("data-id") or "").strip(), done
 
     def handle_starttag(self, tag, attrs):
-        if tag != "li":
-            return
-        self._depth += 1
-        if self._depth == 1:
-            a = dict(attrs)
-            classes = (a.get("class") or "").split()
-            done = "done" in classes or a.get("data-done") in ("1", "true", "")
-            self._cur = {"id": (a.get("data-id") or "").strip(), "text": "", "done": done}
+        if tag == "tr":
+            self._end_row()
+            item_id, done = self._flags(attrs)
+            self._row = {"id": item_id, "done": done, "cells": []}
+        elif tag == "td" and self._row is not None:
+            self._end_cell()
+            self._cell = []
+        elif tag == "th":
+            self._end_cell()
+        elif tag == "li":
+            self._li_depth += 1
+            if self._li_depth == 1:
+                item_id, done = self._flags(attrs)
+                self._li = {"id": item_id, "done": done, "text": ""}
 
     def handle_endtag(self, tag):
-        if tag != "li" or self._depth == 0:
-            return
-        self._depth -= 1
-        if self._depth == 0:
-            self._close()
+        if tag == "td":
+            self._end_cell()
+        elif tag in ("tr", "tbody", "table"):
+            self._end_row()
+        elif tag == "li" and self._li_depth:
+            self._li_depth -= 1
+            if self._li_depth == 0:
+                self._end_li()
 
     def handle_data(self, data):
-        if self._cur is not None:
-            self._cur["text"] += data
+        if self._cell is not None:
+            self._cell.append(data)
+        elif self._li is not None:
+            self._li["text"] += data
 
-    def _close(self):
-        cur, self._cur = self._cur, None
-        if cur is None:
+    def _end_cell(self):
+        if self._cell is not None and self._row is not None:
+            self._row["cells"].append("".join(self._cell))
+        self._cell = None
+
+    def _end_row(self):
+        self._end_cell()
+        row, self._row = self._row, None
+        if not row or not row["cells"]:
+            return  # header row (<th> only) or empty
+        cells = row["cells"] + ["", "", ""]
+        it = _item(row["id"], cells[0], cells[1], cells[2], row["done"])
+        if it["title"] or it["description"]:
+            self.items.append(it)
+
+    def _end_li(self):
+        li, self._li = self._li, None
+        text = _norm(li["text"])
+        if not text:
             return
-        cur["text"] = " ".join(cur["text"].split())
-        if cur["text"]:
-            self.items.append(cur)
+        m = _PREFIX.match(text)
+        for_, title = (m.group(1), m.group(2)) if m else ("", text)
+        self.items.append(_item(li["id"], for_, title, "", li["done"]))
 
     def close(self):
         super().close()
-        if self._cur is not None:  # unclosed <li> at end of file
-            self._depth = 0
-            self._close()
+        self._end_row()
+        if self._li is not None:
+            self._li_depth = 0
+            self._end_li()
 
 
 def parse(doc: str | None) -> tuple[list[dict], bool]:
-    """Items from the HTML, and whether ids had to be filled in (file should be rewritten)."""
-    p = _ItemParser()
+    """Tasks from the HTML, and whether the file should be rewritten (ids filled in, or old format)."""
+    p = _Parser()
     p.feed(doc or "")
     p.close()
     seen: set[str] = set()
-    changed = False
+    changed = "<li" in (doc or "").lower() and bool(p.items)  # upgrade the old list format once
     for it in p.items:
         if not it["id"] or it["id"] in seen:
             it["id"] = new_id()
@@ -101,38 +170,44 @@ def parse(doc: str | None) -> tuple[list[dict], bool]:
 
 
 def render(items: list[dict]) -> str:
+    esc = html.escape
     rows = []
     for it in items:
         cls = ' class="done"' if it.get("done") else ""
-        rows.append(f'  <li data-id="{html.escape(it["id"], quote=True)}"{cls}>{html.escape(it["text"])}</li>\n')
+        rows.append(
+            f'  <tr data-id="{esc(it["id"], quote=True)}"{cls}>'
+            f'<td>{esc(it.get("for") or "")}</td><td>{esc(it.get("title") or "")}</td>'
+            f'<td>{esc(it.get("description") or "")}</td></tr>\n')
     return _HEAD + "".join(rows) + _TAIL
 
 
 def clean_text(text) -> str:
-    """Single-line, trimmed, length-capped; ValueError if empty."""
-    t = " ".join(str(text or "").split())[:MAX_TEXT]
+    """Title: single-line, trimmed, length-capped; ValueError if empty."""
+    t = _norm(str(text or ""))[:MAX_TEXT]
     if not t:
-        raise ValueError("text is required")
+        raise ValueError("title is required")
     return t
 
 
-def add(items: list[dict], text) -> list[dict]:
+def add(items: list[dict], title, description="", for_="") -> list[dict]:
     if len(items) >= MAX_ITEMS:
         raise ValueError("the list is full")
-    return [*items, {"id": new_id(), "text": clean_text(text), "done": False}]
+    return [*items, _item(new_id(), str(for_ or ""), clean_text(title), str(description or ""), False)]
 
 
-def update(items: list[dict], item_id: str, *, done=None, text=None) -> list[dict] | None:
-    """None if no item has that id."""
+def update(items: list[dict], item_id: str, *, done=None, title=None, description=None, for_=None) -> list[dict] | None:
+    """None if no task has that id."""
     out, found = [], False
     for it in items:
         if it["id"] == item_id:
             found = True
-            it = dict(it)
-            if done is not None:
-                it["done"] = bool(done)
-            if text is not None:
-                it["text"] = clean_text(text)
+            it = _item(
+                it["id"],
+                str(for_) if for_ is not None else it["for"],
+                clean_text(title) if title is not None else it["title"],
+                str(description) if description is not None else it["description"],
+                bool(done) if done is not None else it["done"],
+            )
         out.append(it)
     return out if found else None
 
