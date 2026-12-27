@@ -2,7 +2,7 @@
 // Pages put their tabs into the top bar with <TopbarSlot>.
 import { useQueryClient } from '@tanstack/react-query'
 import {
-  FlaskConical, GraduationCap, LogOut, Moon, Settings, Sun, UserRound,
+  FlaskConical, GraduationCap, ListTodo, LogOut, Moon, Settings, Sun, UserRound,
 } from 'lucide-react'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -12,6 +12,7 @@ import { Button } from '../ui'
 import { AccountDialog } from './AccountDialog'
 import { DancerIcon } from './DancerIcon'
 import { PasoMark } from './PasoMark'
+import { TodoDialog } from './TodoDialog'
 import './shell.css'
 
 type NavItem = { label: string; icon: ReactNode; to: string; admin?: boolean }
@@ -65,6 +66,7 @@ export function AppShell() {
   const session = useSession()
   const isAdmin = !!session.data?.is_admin
   const [account, setAccount] = useState(false)
+  const [todo, setTodo] = useState(false)
   const nav = NAV.map((g) => ({ ...g, items: g.items.filter((i) => !i.admin || isAdmin) })).filter((g) => g.items.length)
   // ?embed=1: page shown inside another page's frame, without sidebar and top bar
   const [params] = useSearchParams()
@@ -127,6 +129,9 @@ export function AppShell() {
         <header className="topbar">
           <div className="topbar__slot" ref={setSlot} />
           <div className="topbar__actions">
+            {isAdmin && (
+              <Button variant="ghost" size="sm" icon={<ListTodo />} label="To-do" onClick={() => setTodo(true)} />
+            )}
             <Button variant="ghost" size="sm" icon={<UserRound />} label="Account" onClick={() => setAccount(true)} />
             <Button
               variant="ghost"
@@ -145,6 +150,7 @@ export function AppShell() {
         </SlotContext.Provider>
       </div>
       {account && <AccountDialog onClose={() => setAccount(false)} />}
+      {todo && <TodoDialog onClose={() => setTodo(false)} />}
     </div>
   )
 }

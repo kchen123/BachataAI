@@ -18,7 +18,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from backend.deps import RequestRepoMiddleware, SameOriginWritesMiddleware, require_login
 from backend.routers import (
     academy, admin, analysis, arena, auth, coach, knowledge, media, movement, musicality, poc, progress, pulse,
-    repertoire, studio, testing_lab, videos,
+    repertoire, studio, testing_lab, todo, videos,
 )
 from backend.session import SessionCodec
 from backend.spa import build_router as spa_router
@@ -78,7 +78,7 @@ def create_app(run_startup: bool = True, override_routers: Iterable[APIRouter] =
     app.include_router(poc.router)
     app.include_router(media.router)
     for feature in (studio, movement, testing_lab, musicality, knowledge, coach, repertoire, arena, pulse, progress,
-                    academy):
+                    academy, todo):
         app.include_router(feature.router)
     # Unknown /media/* paths (e.g. an encoded "../") are a 404, never the React app
     @app.get("/media/{path:path}", include_in_schema=False)
