@@ -21,3 +21,10 @@ export const guidelinesKey = ['admin', 'todo', 'guidelines'] as const
 export const getGuidelines = () => api<Guidelines>('/api/admin/todo/guidelines')
 export const saveGuidelines = (html: string) =>
   api<Guidelines>('/api/admin/todo/guidelines', { method: 'PUT', json: { html } })
+
+// Pop-up tabs shown as whole HTML pages from GCS (founders/<name>.html): edit the file, no deploy.
+export type PageName = 'tasks' | 'guidelines'
+export const pageKey = (name: PageName) => ['admin', 'todo', 'page', name] as const
+export const getPage = (name: PageName) => api<Guidelines>(`/api/admin/todo/pages/${name}`)
+export const savePage = (name: PageName, html: string) =>
+  api<Guidelines>(`/api/admin/todo/pages/${name}`, { method: 'PUT', json: { html } })

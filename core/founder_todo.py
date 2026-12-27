@@ -2,6 +2,7 @@
 
 The file is the source of truth, so it can be edited by hand without a deploy.
 One <tr> per task in the table body, with three cells in order: For, Title, Description.
+In the description, <br> starts a new line (one dot point per line); <ul><li> also works.
 class="done" on the <tr> marks it ticked. data-id is added automatically to rows that
 lack one. The older list format (<li>Haseeb: text</li>) is still read, so earlier files keep
 working. Pure logic only (no GCS, no FastAPI).
@@ -34,7 +35,8 @@ _HEAD = """<!DOCTYPE html>
 </head>
 <body>
 <h1>PASO tasks</h1>
-<!-- One <tr> per task: For, Title, Description. Add class="done" to tick it off. The app keeps data-id. -->
+<!-- One <tr> per task: For, Title, Description. Add class="done" to tick it off. In a description,
+     <br> starts a new line (one dot point per line). The app keeps data-id. -->
 <table id="tasks">
 <thead><tr><th>For</th><th>Title</th><th>Description</th></tr></thead>
 <tbody>
@@ -65,10 +67,15 @@ def _person(value: str) -> str:
     return v
 
 
+def _lines(s: str) -> str:
+    """Multi-line text (a description): each line trimmed, blank lines dropped."""
+    return "\n".join(line for line in (_norm(x) for x in (s or "").splitlines()) if line)
+
+
 def _item(item_id: str, for_: str, title: str, description: str, done: bool) -> dict:
     title = _norm(title)[:MAX_TEXT]
     return {"id": item_id, "for": _person(for_), "title": title,
-            "description": _norm(description)[:MAX_DESCRIPTION], "done": bool(done),
+            "description": _lines(description)[:MAX_DESCRIPTION], "done": bool(done),
             "text": title}  # "text": the earlier field name, kept for compatibility
 
 
@@ -91,6 +98,10 @@ class _Parser(HTMLParser):
         return (a.get("data-id") or "").strip(), done
 
     def handle_starttag(self, tag, attrs):
+        if self._cell is not None and tag in ("br", "li", "p", "div"):
+            # Line breaks inside a cell: <br>, and list items / paragraphs each on their own line
+            self._cell.append("\n• " if tag == "li" else "\n")
+            return
         if tag == "tr":
             self._end_row()
             item_id, done = self._flags(attrs)
@@ -100,7 +111,7 @@ class _Parser(HTMLParser):
             self._cell = []
         elif tag == "th":
             self._end_cell()
-        elif tag == "li":
+        elif tag == "li" and self._row is None:
             self._li_depth += 1
             if self._li_depth == 1:
                 item_id, done = self._flags(attrs)
@@ -111,14 +122,14 @@ class _Parser(HTMLParser):
             self._end_cell()
         elif tag in ("tr", "tbody", "table"):
             self._end_row()
-        elif tag == "li" and self._li_depth:
+        elif tag == "li" and self._li_depth and self._row is None:
             self._li_depth -= 1
             if self._li_depth == 0:
                 self._end_li()
 
     def handle_data(self, data):
         if self._cell is not None:
-            self._cell.append(data)
+            self._cell.append(data.replace("\r", " ").replace("\n", " "))  # source newlines are spaces
         elif self._li is not None:
             self._li["text"] += data
 
@@ -177,7 +188,7 @@ def render(items: list[dict]) -> str:
         rows.append(
             f'  <tr data-id="{esc(it["id"], quote=True)}"{cls}>'
             f'<td>{esc(it.get("for") or "")}</td><td>{esc(it.get("title") or "")}</td>'
-            f'<td>{esc(it.get("description") or "")}</td></tr>\n')
+            f'<td>{"<br>".join(esc(x) for x in (it.get("description") or "").splitlines())}</td></tr>\n')
     return _HEAD + "".join(rows) + _TAIL
 
 
@@ -220,6 +231,9 @@ def remove(items: list[dict], item_id: str) -> list[dict] | None:
 # ── Guidelines: a free-form HTML page shown next to the tasks ────────────────
 
 GUIDELINES_BLOB = "founders/guidelines.html"
+TASKS_PAGE_BLOB = "founders/tasks.html"
+# Pop-up tabs shown as whole HTML pages (name -> object in the bucket)
+PAGES = {"tasks": TASKS_PAGE_BLOB, "guidelines": GUIDELINES_BLOB}
 MAX_GUIDELINES_BYTES = 200_000
 
 DEFAULT_GUIDELINES = """<!DOCTYPE html>

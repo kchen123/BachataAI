@@ -6,8 +6,13 @@ PATCH  /api/admin/todo/{item_id}   {done?, title?, description?, for?}   tick / 
 DELETE /api/admin/todo/{item_id}
 GET    /api/admin/todo/guidelines  {html}            the guidelines page (a default until saved)
 PUT    /api/admin/todo/guidelines  {html}            replace it
+GET    /api/admin/todo/pages/{name}  {html}          a pop-up tab's page: "tasks" or "guidelines"
+PUT    /api/admin/todo/pages/{name}  {html}          replace it
 
-The file (gs://<bucket>/founders/todo.html) can also be edited by hand; see core/founder_todo.py.
+The pop-up shows each tab's page as-is, so its content, layout and tick boxes live in the
+HTML file in GCS (founders/tasks.html, founders/guidelines.html): edit or re-upload the file,
+no deploy needed. The structured list routes above (founders/todo.html) are kept for
+compatibility; see core/founder_todo.py.
 """
 import threading
 
@@ -22,8 +27,16 @@ router = APIRouter(prefix="/api/admin/todo", tags=["todo"], dependencies=[Depend
 _lock = threading.Lock()  # one writer at a time within this instance
 
 
-def _blob():
-    return _gcs().bucket(BUCKET_NAME).blob(todo.BLOB_NAME)
+def _blob(name: str = todo.BLOB_NAME):
+    return _gcs().bucket(BUCKET_NAME).blob(name)
+
+
+def _write(name: str, doc: str) -> None:
+    """Upload with Cache-Control: no-store. Without it, GCS may serve a cached copy of a
+    publicly readable object for up to an hour, so saved changes would not show up."""
+    blob = _blob(name)
+    blob.cache_control = "no-store"
+    blob.upload_from_string(doc, content_type="text/html; charset=utf-8")
 
 
 def _load() -> list[dict]:
@@ -36,7 +49,7 @@ def _load() -> list[dict]:
 
 
 def _save(items: list[dict]) -> None:
-    _blob().upload_from_string(todo.render(items), content_type="text/html; charset=utf-8")
+    _write(todo.BLOB_NAME, todo.render(items))
 
 
 def _reply(items):
@@ -63,7 +76,7 @@ def add_item(body: dict = Body(default_factory=dict)):
 
 @router.get("/guidelines")
 def get_guidelines():
-    blob = _gcs().bucket(BUCKET_NAME).blob(todo.GUIDELINES_BLOB)
+    blob = _blob(todo.GUIDELINES_BLOB)
     doc = blob.download_as_text(encoding="utf-8") if blob.exists() else todo.DEFAULT_GUIDELINES
     return {"html": doc}
 
@@ -75,8 +88,31 @@ def put_guidelines(body: dict = Body(default_factory=dict)):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     with _lock:
-        _gcs().bucket(BUCKET_NAME).blob(todo.GUIDELINES_BLOB).upload_from_string(
-            doc, content_type="text/html; charset=utf-8")
+        _write(todo.GUIDELINES_BLOB, doc)
+    return {"html": doc}
+
+
+@router.get("/pages/{name}")
+def get_page(name: str):
+    blob_name = todo.PAGES.get(name)
+    if not blob_name:
+        raise HTTPException(status_code=404, detail="not found")
+    blob = _blob(blob_name)
+    doc = blob.download_as_text(encoding="utf-8") if blob.exists() else todo.DEFAULT_GUIDELINES
+    return {"html": doc}
+
+
+@router.put("/pages/{name}")
+def put_page(name: str, body: dict = Body(default_factory=dict)):
+    blob_name = todo.PAGES.get(name)
+    if not blob_name:
+        raise HTTPException(status_code=404, detail="not found")
+    try:
+        doc = todo.clean_guidelines(body.get("html"))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    with _lock:
+        _write(blob_name, doc)
     return {"html": doc}
 
 

@@ -158,3 +158,82 @@ def test_guidelines_non_admin_is_refused(app, users, bucket, method):  # noqa: F
     login(c, users["alice"])
     assert getattr(c, method)("/api/admin/todo/guidelines", json={"html": "<p>x</p>"}).status_code == 403
     assert not (bucket / todo.GUIDELINES_BLOB).exists()
+
+
+# ── Regression: saved files must not be served from cache ────────────────────
+
+def test_saves_set_no_store(app, users, monkeypatch):  # noqa: F811
+    """The bucket is publicly readable, so GCS caches objects for up to an hour by default;
+    without no-store, saved tasks/guidelines didn't show up (stale reads)."""
+    uploads = []
+
+    class Blob:
+        def __init__(self, name):
+            self.name, self.cache_control = name, None
+
+        def exists(self):
+            return False
+
+        def upload_from_string(self, data, content_type=None):
+            uploads.append((self.name, self.cache_control))
+
+    class Bucket:
+        def blob(self, name):
+            return Blob(name)
+
+    class Client:
+        def bucket(self, name):
+            return Bucket()
+
+    monkeypatch.setattr(todo_router, "_gcs", lambda: Client())
+    c = app.test_client()
+    login(c, users["admin"])
+    assert c.post("/api/admin/todo", json={"title": "x"}).status_code == 200
+    assert c.put("/api/admin/todo/guidelines", json={"html": "<p>x</p>"}).status_code == 200
+    assert uploads == [(todo.BLOB_NAME, "no-store"), (todo.GUIDELINES_BLOB, "no-store")]
+
+
+# ── Multi-line descriptions (one dot point per line) ─────────────────────────
+
+def test_description_keeps_one_point_per_line():
+    items = todo.add([], "t", "• one\n\n  • two  \n• <three>")
+    assert items[0]["description"] == "• one\n• two\n• <three>"
+    doc = todo.render(items)
+    assert "• one<br>• two<br>• &lt;three&gt;" in doc
+    assert todo.parse(doc)[0] == items
+
+
+def test_hand_edited_description_breaks():
+    doc = """<table><tr><td>KC</td><td>T</td><td>first
+      line continues<br>second<ul><li>third</li><li>fourth</li></ul></td></tr></table>"""
+    items, _ = todo.parse(doc)
+    assert items[0]["description"] == "first line continues\nsecond\n• third\n• fourth"
+    assert items[0]["title"] == "T"
+
+
+# ── Pop-up pages (whole HTML files, no deploy to change) ─────────────────────
+
+def test_pages_read_and_write_their_own_files(app, users, bucket):  # noqa: F811
+    c = app.test_client()
+    login(c, users["admin"])
+    assert c.get("/api/admin/todo/pages/tasks").get_json()["html"] == todo.DEFAULT_GUIDELINES
+    page = "<!DOCTYPE html><ul><li>dot one</li><li>dot two</li></ul><script>/* tick boxes */</script>"
+    assert c.put("/api/admin/todo/pages/tasks", json={"html": page}).status_code == 200
+    assert (bucket / todo.TASKS_PAGE_BLOB).read_text(encoding="utf-8") == page
+    assert c.get("/api/admin/todo/pages/tasks").get_json()["html"] == page
+    # The page is stored as given: the structured list file is untouched and not rewritten
+    assert not (bucket / todo.BLOB_NAME).exists()
+    c.put("/api/admin/todo/pages/guidelines", json={"html": "<p>g</p>"})
+    assert c.get("/api/admin/todo/guidelines").get_json()["html"] == "<p>g</p>"
+    assert c.get("/api/admin/todo/pages/../db").status_code == 404
+    assert c.get("/api/admin/todo/pages/secrets").status_code == 404
+    assert c.put("/api/admin/todo/pages/secrets", json={"html": "x"}).status_code == 404
+    assert c.put("/api/admin/todo/pages/tasks", json={"html": " "}).status_code == 400
+
+
+@pytest.mark.parametrize("method", ["get", "put"])
+def test_pages_non_admin_is_refused(app, users, bucket, method):  # noqa: F811
+    c = app.test_client()
+    login(c, users["alice"])
+    assert getattr(c, method)("/api/admin/todo/pages/tasks", json={"html": "<p>x</p>"}).status_code == 403
+    assert not (bucket / todo.TASKS_PAGE_BLOB).exists()
