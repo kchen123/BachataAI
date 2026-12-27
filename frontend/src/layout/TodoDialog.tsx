@@ -1,12 +1,60 @@
-// Founders' shared to-do list: add, tick off, delete. Admin only.
-// Saved as one HTML file in GCS (founders/todo.html), so it can also be edited there without a deploy.
+// Founders' pop-up (admin only), two tabs:
+//   Tasks      — shared to-do list: add, tick off, delete (GCS: founders/todo.html)
+//   Guidelines — one free-form HTML page (GCS: founders/guidelines.html)
+// Both are plain HTML files in the bucket, so they can be edited there without a deploy.
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, RefreshCw, X } from 'lucide-react'
+import { Pencil, Plus, RefreshCw, X } from 'lucide-react'
 import { useState } from 'react'
-import { addTodo, deleteTodo, getTodo, todoKey, updateTodo, type TodoList } from '../api/todo'
-import { Button, Empty, Modal, Spinner, toast } from '../ui'
+import {
+  addTodo, deleteTodo, getGuidelines, getTodo, guidelinesKey, saveGuidelines, todoKey, updateTodo, type TodoList,
+} from '../api/todo'
+import { Button, Empty, Modal, Spinner, Tabs, toast } from '../ui'
+
+type Tab = 'tasks' | 'guidelines'
+
+const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 export function TodoDialog({ onClose }: { onClose: () => void }) {
+  const [tab, setTab] = useState<Tab>('tasks')
+  const list = useQuery({ queryKey: todoKey, queryFn: getTodo })
+  const guide = useQuery({ queryKey: guidelinesKey, queryFn: getGuidelines })
+  const [editing, setEditing] = useState(false)
+  const current = tab === 'tasks' ? list : guide
+  const open = (list.data?.items ?? []).filter((i) => !i.done).length
+
+  return (
+    <Modal
+      title="Founders"
+      size="lg"
+      closeOnBackdrop={!editing}
+      onClose={onClose}
+      actions={
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={<RefreshCw />}
+          label="Refresh"
+          disabled={current.isFetching || editing}
+          onClick={() => current.refetch()}
+        />
+      }
+    >
+      <Tabs<Tab>
+        items={[
+          { key: 'tasks', label: 'Tasks', count: list.data ? open : undefined },
+          { key: 'guidelines', label: 'Guidelines' },
+        ]}
+        value={tab}
+        onChange={(t) => !editing && setTab(t)}
+      />
+      <div className="todo__panel">
+        {tab === 'tasks' ? <TasksTab /> : <GuidelinesTab editing={editing} setEditing={setEditing} />}
+      </div>
+    </Modal>
+  )
+}
+
+function TasksTab() {
   const queryClient = useQueryClient()
   const list = useQuery({ queryKey: todoKey, queryFn: getTodo })
   const [text, setText] = useState('')
@@ -18,7 +66,7 @@ export function TodoDialog({ onClose }: { onClose: () => void }) {
       queryClient.setQueryData(todoKey, await action())
       return true
     } catch (e) {
-      toast({ tone: 'error', title: 'Could not save', detail: e instanceof Error ? e.message : String(e) })
+      toast({ tone: 'error', title: 'Could not save', detail: errText(e) })
       return false
     } finally {
       setBusy(false)
@@ -31,25 +79,9 @@ export function TodoDialog({ onClose }: { onClose: () => void }) {
   }
 
   const items = list.data?.items ?? []
-  const open = items.filter((i) => !i.done).length
 
   return (
-    <Modal
-      title={`To-do${items.length ? ` · ${open} open` : ''}`}
-      size="lg"
-      closeOnBackdrop
-      onClose={onClose}
-      actions={
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<RefreshCw />}
-          label="Refresh"
-          disabled={list.isFetching}
-          onClick={() => list.refetch()}
-        />
-      }
-    >
+    <>
       <form
         className="todo__add"
         onSubmit={(e) => {
@@ -99,6 +131,67 @@ export function TodoDialog({ onClose }: { onClose: () => void }) {
           ))}
         </ul>
       )}
-    </Modal>
+    </>
+  )
+}
+
+function GuidelinesTab({ editing, setEditing }: { editing: boolean; setEditing: (v: boolean) => void }) {
+  const queryClient = useQueryClient()
+  const guide = useQuery({ queryKey: guidelinesKey, queryFn: getGuidelines })
+  const [draft, setDraft] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function save() {
+    setBusy(true)
+    try {
+      queryClient.setQueryData(guidelinesKey, await saveGuidelines(draft))
+      setEditing(false)
+      toast({ tone: 'success', title: 'Guidelines saved' })
+    } catch (e) {
+      toast({ tone: 'error', title: 'Could not save', detail: errText(e) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (guide.isLoading) return <Spinner />
+  if (guide.isError || !guide.data) return <Empty>Could not load the guidelines.</Empty>
+
+  if (editing) {
+    return (
+      <div className="todo__guide">
+        <textarea
+          className="input todo__source"
+          value={draft}
+          spellCheck={false}
+          autoFocus
+          onChange={(e) => setDraft(e.target.value)}
+        />
+        <div className="todo__guide-bar">
+          <span className="todo__hint">HTML · saved to founders/guidelines.html</span>
+          <Button variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>
+          <Button variant="primary" disabled={busy || !draft.trim()} onClick={save}>Save</Button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="todo__guide">
+      {/* sandbox: the page is shown, never run (no scripts, no access to the app) */}
+      <iframe className="todo__frame" title="Guidelines" sandbox="" srcDoc={guide.data.html} />
+      <div className="todo__guide-bar">
+        <span className="todo__hint">Edit here, or edit founders/guidelines.html in the bucket (no deploy needed).</span>
+        <Button
+          icon={<Pencil />}
+          onClick={() => {
+            setDraft(guide.data.html)
+            setEditing(true)
+          }}
+        >
+          Edit
+        </Button>
+      </div>
+    </div>
   )
 }

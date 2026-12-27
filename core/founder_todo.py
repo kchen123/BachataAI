@@ -140,3 +140,32 @@ def update(items: list[dict], item_id: str, *, done=None, text=None) -> list[dic
 def remove(items: list[dict], item_id: str) -> list[dict] | None:
     out = [it for it in items if it["id"] != item_id]
     return out if len(out) != len(items) else None
+
+
+# ── Guidelines: a free-form HTML page shown next to the tasks ────────────────
+
+GUIDELINES_BLOB = "founders/guidelines.html"
+MAX_GUIDELINES_BYTES = 200_000
+
+DEFAULT_GUIDELINES = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PASO founders guidelines</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 48rem; margin: 1.5rem auto; padding: 0 1rem; line-height: 1.5; }
+</style>
+</head>
+<body>
+</body>
+</html>
+"""
+
+
+def clean_guidelines(doc) -> str:
+    """The HTML as given; ValueError if empty or too large."""
+    if not isinstance(doc, str) or not doc.strip():
+        raise ValueError("html is required")
+    if len(doc.encode("utf-8")) > MAX_GUIDELINES_BYTES:
+        raise ValueError("guidelines are too large")
+    return doc

@@ -101,3 +101,28 @@ def test_non_admin_is_refused(app, users, bucket, method, url):  # noqa: F811
     login(c, users["alice"])
     assert getattr(c, method)(url, json={"text": "x"}).status_code == 403
     assert not (bucket / todo.BLOB_NAME).exists()
+
+
+# ── Guidelines ───────────────────────────────────────────────────────────────
+
+def test_guidelines_default_then_save(app, users, bucket):  # noqa: F811
+    c = app.test_client()
+    login(c, users["admin"])
+    assert c.get("/api/admin/todo/guidelines").get_json()["html"] == todo.DEFAULT_GUIDELINES
+    page = "<h1>Rules</h1><p>Ship small.</p>"
+    assert c.put("/api/admin/todo/guidelines", json={"html": page}).status_code == 200
+    assert (bucket / todo.GUIDELINES_BLOB).read_text(encoding="utf-8") == page
+    assert c.get("/api/admin/todo/guidelines").get_json()["html"] == page
+    assert c.put("/api/admin/todo/guidelines", json={"html": "  "}).status_code == 400
+    big = "x" * (todo.MAX_GUIDELINES_BYTES + 1)
+    assert c.put("/api/admin/todo/guidelines", json={"html": big}).status_code == 400
+    # The tasks list is untouched by the guidelines route
+    assert c.get("/api/admin/todo").get_json() == {"items": []}
+
+
+@pytest.mark.parametrize("method", ["get", "put"])
+def test_guidelines_non_admin_is_refused(app, users, bucket, method):  # noqa: F811
+    c = app.test_client()
+    login(c, users["alice"])
+    assert getattr(c, method)("/api/admin/todo/guidelines", json={"html": "<p>x</p>"}).status_code == 403
+    assert not (bucket / todo.GUIDELINES_BLOB).exists()

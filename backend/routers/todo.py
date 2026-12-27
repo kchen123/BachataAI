@@ -4,6 +4,8 @@ GET    /api/admin/todo             {items: [{id, text, done}]}
 POST   /api/admin/todo             {text}            add an item
 PATCH  /api/admin/todo/{item_id}   {done?, text?}    tick / rename
 DELETE /api/admin/todo/{item_id}
+GET    /api/admin/todo/guidelines  {html}            the guidelines page (a default until saved)
+PUT    /api/admin/todo/guidelines  {html}            replace it
 
 The file (gs://<bucket>/founders/todo.html) can also be edited by hand; see core/founder_todo.py.
 """
@@ -56,6 +58,25 @@ def add_item(body: dict = Body(default_factory=dict)):
             raise HTTPException(status_code=400, detail=str(e))
         _save(items)
         return _reply(items)
+
+
+@router.get("/guidelines")
+def get_guidelines():
+    blob = _gcs().bucket(BUCKET_NAME).blob(todo.GUIDELINES_BLOB)
+    doc = blob.download_as_text(encoding="utf-8") if blob.exists() else todo.DEFAULT_GUIDELINES
+    return {"html": doc}
+
+
+@router.put("/guidelines")
+def put_guidelines(body: dict = Body(default_factory=dict)):
+    try:
+        doc = todo.clean_guidelines(body.get("html"))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    with _lock:
+        _gcs().bucket(BUCKET_NAME).blob(todo.GUIDELINES_BLOB).upload_from_string(
+            doc, content_type="text/html; charset=utf-8")
+    return {"html": doc}
 
 
 @router.patch("/{item_id}")

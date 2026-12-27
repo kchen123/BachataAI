@@ -12,3 +12,10 @@ export const updateTodo = (id: string, data: { done?: boolean; text?: string }) 
   api<TodoList>(`/api/admin/todo/${encodeURIComponent(id)}`, { method: 'PATCH', json: data })
 export const deleteTodo = (id: string) =>
   api<TodoList>(`/api/admin/todo/${encodeURIComponent(id)}`, { method: 'DELETE' })
+
+// The guidelines tab: one free-form HTML page (founders/guidelines.html).
+export type Guidelines = { html: string }
+export const guidelinesKey = ['admin', 'todo', 'guidelines'] as const
+export const getGuidelines = () => api<Guidelines>('/api/admin/todo/guidelines')
+export const saveGuidelines = (html: string) =>
+  api<Guidelines>('/api/admin/todo/guidelines', { method: 'PUT', json: { html } })
