@@ -209,3 +209,31 @@ def test_hand_edited_description_breaks():
     items, _ = todo.parse(doc)
     assert items[0]["description"] == "first line continues\nsecond\n• third\n• fourth"
     assert items[0]["title"] == "T"
+
+
+# ── Pop-up pages (whole HTML files, no deploy to change) ─────────────────────
+
+def test_pages_read_and_write_their_own_files(app, users, bucket):  # noqa: F811
+    c = app.test_client()
+    login(c, users["admin"])
+    assert c.get("/api/admin/todo/pages/tasks").get_json()["html"] == todo.DEFAULT_GUIDELINES
+    page = "<!DOCTYPE html><ul><li>dot one</li><li>dot two</li></ul><script>/* tick boxes */</script>"
+    assert c.put("/api/admin/todo/pages/tasks", json={"html": page}).status_code == 200
+    assert (bucket / todo.TASKS_PAGE_BLOB).read_text(encoding="utf-8") == page
+    assert c.get("/api/admin/todo/pages/tasks").get_json()["html"] == page
+    # The page is stored as given: the structured list file is untouched and not rewritten
+    assert not (bucket / todo.BLOB_NAME).exists()
+    c.put("/api/admin/todo/pages/guidelines", json={"html": "<p>g</p>"})
+    assert c.get("/api/admin/todo/guidelines").get_json()["html"] == "<p>g</p>"
+    assert c.get("/api/admin/todo/pages/../db").status_code == 404
+    assert c.get("/api/admin/todo/pages/secrets").status_code == 404
+    assert c.put("/api/admin/todo/pages/secrets", json={"html": "x"}).status_code == 404
+    assert c.put("/api/admin/todo/pages/tasks", json={"html": " "}).status_code == 400
+
+
+@pytest.mark.parametrize("method", ["get", "put"])
+def test_pages_non_admin_is_refused(app, users, bucket, method):  # noqa: F811
+    c = app.test_client()
+    login(c, users["alice"])
+    assert getattr(c, method)("/api/admin/todo/pages/tasks", json={"html": "<p>x</p>"}).status_code == 403
+    assert not (bucket / todo.TASKS_PAGE_BLOB).exists()

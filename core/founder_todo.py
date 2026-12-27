@@ -231,6 +231,9 @@ def remove(items: list[dict], item_id: str) -> list[dict] | None:
 # ── Guidelines: a free-form HTML page shown next to the tasks ────────────────
 
 GUIDELINES_BLOB = "founders/guidelines.html"
+TASKS_PAGE_BLOB = "founders/tasks.html"
+# Pop-up tabs shown as whole HTML pages (name -> object in the bucket)
+PAGES = {"tasks": TASKS_PAGE_BLOB, "guidelines": GUIDELINES_BLOB}
 MAX_GUIDELINES_BYTES = 200_000
 
 DEFAULT_GUIDELINES = """<!DOCTYPE html>
