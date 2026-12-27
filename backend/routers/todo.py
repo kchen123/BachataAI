@@ -22,8 +22,16 @@ router = APIRouter(prefix="/api/admin/todo", tags=["todo"], dependencies=[Depend
 _lock = threading.Lock()  # one writer at a time within this instance
 
 
-def _blob():
-    return _gcs().bucket(BUCKET_NAME).blob(todo.BLOB_NAME)
+def _blob(name: str = todo.BLOB_NAME):
+    return _gcs().bucket(BUCKET_NAME).blob(name)
+
+
+def _write(name: str, doc: str) -> None:
+    """Upload with Cache-Control: no-store. Without it, GCS may serve a cached copy of a
+    publicly readable object for up to an hour, so saved changes would not show up."""
+    blob = _blob(name)
+    blob.cache_control = "no-store"
+    blob.upload_from_string(doc, content_type="text/html; charset=utf-8")
 
 
 def _load() -> list[dict]:
@@ -36,7 +44,7 @@ def _load() -> list[dict]:
 
 
 def _save(items: list[dict]) -> None:
-    _blob().upload_from_string(todo.render(items), content_type="text/html; charset=utf-8")
+    _write(todo.BLOB_NAME, todo.render(items))
 
 
 def _reply(items):
@@ -63,7 +71,7 @@ def add_item(body: dict = Body(default_factory=dict)):
 
 @router.get("/guidelines")
 def get_guidelines():
-    blob = _gcs().bucket(BUCKET_NAME).blob(todo.GUIDELINES_BLOB)
+    blob = _blob(todo.GUIDELINES_BLOB)
     doc = blob.download_as_text(encoding="utf-8") if blob.exists() else todo.DEFAULT_GUIDELINES
     return {"html": doc}
 
@@ -75,8 +83,7 @@ def put_guidelines(body: dict = Body(default_factory=dict)):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     with _lock:
-        _gcs().bucket(BUCKET_NAME).blob(todo.GUIDELINES_BLOB).upload_from_string(
-            doc, content_type="text/html; charset=utf-8")
+        _write(todo.GUIDELINES_BLOB, doc)
     return {"html": doc}
 
 

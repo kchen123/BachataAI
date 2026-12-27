@@ -158,3 +158,36 @@ def test_guidelines_non_admin_is_refused(app, users, bucket, method):  # noqa: F
     login(c, users["alice"])
     assert getattr(c, method)("/api/admin/todo/guidelines", json={"html": "<p>x</p>"}).status_code == 403
     assert not (bucket / todo.GUIDELINES_BLOB).exists()
+
+
+# ── Regression: saved files must not be served from cache ────────────────────
+
+def test_saves_set_no_store(app, users, monkeypatch):  # noqa: F811
+    """The bucket is publicly readable, so GCS caches objects for up to an hour by default;
+    without no-store, saved tasks/guidelines didn't show up (stale reads)."""
+    uploads = []
+
+    class Blob:
+        def __init__(self, name):
+            self.name, self.cache_control = name, None
+
+        def exists(self):
+            return False
+
+        def upload_from_string(self, data, content_type=None):
+            uploads.append((self.name, self.cache_control))
+
+    class Bucket:
+        def blob(self, name):
+            return Blob(name)
+
+    class Client:
+        def bucket(self, name):
+            return Bucket()
+
+    monkeypatch.setattr(todo_router, "_gcs", lambda: Client())
+    c = app.test_client()
+    login(c, users["admin"])
+    assert c.post("/api/admin/todo", json={"title": "x"}).status_code == 200
+    assert c.put("/api/admin/todo/guidelines", json={"html": "<p>x</p>"}).status_code == 200
+    assert uploads == [(todo.BLOB_NAME, "no-store"), (todo.GUIDELINES_BLOB, "no-store")]
