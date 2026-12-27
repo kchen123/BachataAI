@@ -109,10 +109,11 @@ function TasksTab() {
           autoFocus
           onChange={(e) => setForm({ ...form, title: e.target.value })}
         />
-        <input
+        <textarea
           className="input todo__desc-input"
-          placeholder="Description (optional)"
+          placeholder="Description (optional) — one point per line"
           aria-label="Description"
+          rows={3}
           value={form.description}
           maxLength={4000}
           onChange={(e) => setForm({ ...form, description: e.target.value })}

@@ -191,3 +191,21 @@ def test_saves_set_no_store(app, users, monkeypatch):  # noqa: F811
     assert c.post("/api/admin/todo", json={"title": "x"}).status_code == 200
     assert c.put("/api/admin/todo/guidelines", json={"html": "<p>x</p>"}).status_code == 200
     assert uploads == [(todo.BLOB_NAME, "no-store"), (todo.GUIDELINES_BLOB, "no-store")]
+
+
+# ── Multi-line descriptions (one dot point per line) ─────────────────────────
+
+def test_description_keeps_one_point_per_line():
+    items = todo.add([], "t", "• one\n\n  • two  \n• <three>")
+    assert items[0]["description"] == "• one\n• two\n• <three>"
+    doc = todo.render(items)
+    assert "• one<br>• two<br>• &lt;three&gt;" in doc
+    assert todo.parse(doc)[0] == items
+
+
+def test_hand_edited_description_breaks():
+    doc = """<table><tr><td>KC</td><td>T</td><td>first
+      line continues<br>second<ul><li>third</li><li>fourth</li></ul></td></tr></table>"""
+    items, _ = todo.parse(doc)
+    assert items[0]["description"] == "first line continues\nsecond\n• third\n• fourth"
+    assert items[0]["title"] == "T"

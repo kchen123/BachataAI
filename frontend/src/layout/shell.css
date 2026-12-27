@@ -198,6 +198,7 @@
 /* ── To-do dialog ──────────────────────────────────────────────────── */
 .todo__add {
   display: flex;
+  align-items: flex-start;
   gap: var(--sp-2);
   margin-bottom: var(--sp-3);
 }
@@ -210,6 +211,8 @@
 }
 .todo__add .todo__desc-input {
   flex: 2;
+  resize: vertical;
+  font: inherit;
 }
 .todo__table {
   table-layout: fixed;
