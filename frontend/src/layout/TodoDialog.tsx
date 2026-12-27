@@ -1,12 +1,12 @@
-// Founders' pop-up (admin only), two tabs:
-//   Tasks      — shared to-do list: add, tick off, delete (GCS: founders/todo.html)
+// Tasks pop-up (admin only), two tabs in the header:
+//   Tasks      — shared task table: For, Title, Description; tick off, delete (GCS: founders/todo.html)
 //   Guidelines — one free-form HTML page (GCS: founders/guidelines.html)
 // Both are plain HTML files in the bucket, so they can be edited there without a deploy.
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Plus, RefreshCw, X } from 'lucide-react'
 import { useState } from 'react'
 import {
-  addTodo, deleteTodo, getGuidelines, getTodo, guidelinesKey, saveGuidelines, todoKey, updateTodo, type TodoList,
+  addTodo, deleteTodo, getGuidelines, getTodo, guidelinesKey, PEOPLE, saveGuidelines, todoKey, updateTodo, type TodoList,
 } from '../api/todo'
 import { Button, Empty, Modal, Spinner, Tabs, toast } from '../ui'
 
@@ -24,7 +24,17 @@ export function TodoDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal
-      title="Founders"
+      title={
+        <Tabs<Tab>
+          flush
+          items={[
+            { key: 'tasks', label: 'Tasks', count: list.data ? open : undefined },
+            { key: 'guidelines', label: 'Guidelines' },
+          ]}
+          value={tab}
+          onChange={(t) => !editing && setTab(t)}
+        />
+      }
       size="lg"
       closeOnBackdrop={!editing}
       onClose={onClose}
@@ -39,14 +49,6 @@ export function TodoDialog({ onClose }: { onClose: () => void }) {
         />
       }
     >
-      <Tabs<Tab>
-        items={[
-          { key: 'tasks', label: 'Tasks', count: list.data ? open : undefined },
-          { key: 'guidelines', label: 'Guidelines' },
-        ]}
-        value={tab}
-        onChange={(t) => !editing && setTab(t)}
-      />
       <div className="todo__panel">
         {tab === 'tasks' ? <TasksTab /> : <GuidelinesTab editing={editing} setEditing={setEditing} />}
       </div>
@@ -57,7 +59,7 @@ export function TodoDialog({ onClose }: { onClose: () => void }) {
 function TasksTab() {
   const queryClient = useQueryClient()
   const list = useQuery({ queryKey: todoKey, queryFn: getTodo })
-  const [text, setText] = useState('')
+  const [form, setForm] = useState({ for: 'KC', title: '', description: '' })
   const [busy, setBusy] = useState(false)
 
   async function run(action: () => Promise<TodoList>) {
@@ -74,8 +76,9 @@ function TasksTab() {
   }
 
   async function add() {
-    if (!text.trim()) return
-    if (await run(() => addTodo(text.trim()))) setText('')
+    if (!form.title.trim()) return
+    const task = { for: form.for, title: form.title.trim(), description: form.description.trim() }
+    if (await run(() => addTodo(task))) setForm({ ...form, title: '', description: '' })
   }
 
   const items = list.data?.items ?? []
@@ -89,47 +92,82 @@ function TasksTab() {
           add()
         }}
       >
+        <select
+          className="input todo__for"
+          aria-label="For"
+          value={form.for}
+          onChange={(e) => setForm({ ...form, for: e.target.value })}
+        >
+          {PEOPLE.map((p) => <option key={p} value={p}>{p}</option>)}
+        </select>
         <input
-          className="input"
-          placeholder="Add a task for you and Haseeb…"
-          value={text}
+          className="input todo__title-input"
+          placeholder="Title"
+          aria-label="Title"
+          value={form.title}
           maxLength={500}
           autoFocus
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => setForm({ ...form, title: e.target.value })}
         />
-        <Button type="submit" variant="primary" icon={<Plus />} disabled={busy || !text.trim()}>Add</Button>
+        <input
+          className="input todo__desc-input"
+          placeholder="Description (optional)"
+          aria-label="Description"
+          value={form.description}
+          maxLength={4000}
+          onChange={(e) => setForm({ ...form, description: e.target.value })}
+        />
+        <Button type="submit" variant="primary" icon={<Plus />} disabled={busy || !form.title.trim()}>Add</Button>
       </form>
 
       {list.isLoading ? (
         <Spinner />
       ) : list.isError ? (
-        <Empty>Could not load the list.</Empty>
+        <Empty>Could not load the tasks.</Empty>
       ) : items.length === 0 ? (
-        <Empty>Nothing to do yet.</Empty>
+        <Empty>No tasks yet.</Empty>
       ) : (
-        <ul className="todo__list">
-          {items.map((item) => (
-            <li key={item.id} className={`todo__item${item.done ? ' todo__item--done' : ''}`}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={item.done}
-                  disabled={busy}
-                  onChange={(e) => run(() => updateTodo(item.id, { done: e.target.checked }))}
-                />
-                <span>{item.text}</span>
-              </label>
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<X />}
-                label="Delete"
-                disabled={busy}
-                onClick={() => run(() => deleteTodo(item.id))}
-              />
-            </li>
-          ))}
-        </ul>
+        <div className="table-wrap">
+          <table className="table todo__table">
+            <thead>
+              <tr>
+                <th className="todo__col-done">Done</th>
+                <th className="todo__col-for">For</th>
+                <th className="todo__col-title">Title</th>
+                <th>Description</th>
+                <th className="todo__col-del" aria-label="Delete" />
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item) => (
+                <tr key={item.id} className={item.done ? 'todo__row--done' : undefined}>
+                  <td className="todo__col-done">
+                    <input
+                      type="checkbox"
+                      aria-label={item.done ? `Mark "${item.title}" not done` : `Mark "${item.title}" done`}
+                      checked={item.done}
+                      disabled={busy}
+                      onChange={(e) => run(() => updateTodo(item.id, { done: e.target.checked }))}
+                    />
+                  </td>
+                  <td className="todo__col-for">{item.for || '—'}</td>
+                  <td className="todo__col-title">{item.title}</td>
+                  <td className="todo__desc">{item.description}</td>
+                  <td className="todo__col-del">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={<X />}
+                      label="Delete"
+                      disabled={busy}
+                      onClick={() => run(() => deleteTodo(item.id))}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </>
   )

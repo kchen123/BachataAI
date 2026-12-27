@@ -10,47 +10,74 @@ from core.local_lab.bucket import LocalClient
 
 # ── Pure logic ───────────────────────────────────────────────────────────────
 
-def test_round_trip_keeps_text_done_and_ids():
-    items = [{"id": "a1", "text": "Ship <login> & fix", "done": False}, {"id": "b2", "text": "Call Haseeb", "done": True}]
-    parsed, changed = todo.parse(todo.render(items))
+def _t(id, for_, title, desc, done=False):
+    return {"id": id, "for": for_, "title": title, "description": desc, "done": done, "text": title}
+
+
+def test_round_trip_keeps_fields_done_and_ids():
+    items = [_t("a1", "KC", "Ship <login> & fix", "before Friday"), _t("b2", "Haseeb", "Call", "", True)]
+    doc = todo.render(items)
+    assert "<table" in doc and "<li" not in doc
+    parsed, changed = todo.parse(doc)
     assert parsed == items and not changed
 
 
 def test_rendered_text_is_escaped():
-    doc = todo.render([{"id": 'x"><script>', "text": "<script>alert(1)</script>", "done": False}])
-    assert "<script>" not in doc
+    doc = todo.render([_t('x"><script>', "<script>", "<script>alert(1)</script>", "<img onerror=x>")])
+    assert "<script>" not in doc and "<img" not in doc
 
 
-def test_hand_edited_file_without_ids_gets_ids():
-    doc = "<ul><li>One</li><li class='done'>Two <b>bold</b></li><li>  </li><li>Three"
+def test_hand_edited_table_rows():
+    doc = """<table><thead><tr><th>For</th><th>Title</th><th>Description</th></tr></thead><tbody>
+      <tr><td>haseeb</td><td>Pose <b>run</b></td><td>end to end</td></tr>
+      <tr class="done"><td></td><td>Only title</td></tr>
+      <tr><td>KC</td><td></td><td></td></tr>
+    </tbody></table>"""
     items, changed = todo.parse(doc)
-    assert changed
-    assert [(i["text"], i["done"]) for i in items] == [("One", False), ("Two bold", True), ("Three", False)]
-    assert len({i["id"] for i in items}) == 3
+    assert changed  # ids filled in
+    assert [(i["for"], i["title"], i["description"], i["done"]) for i in items] == [
+        ("Haseeb", "Pose run", "end to end", False), ("", "Only title", "", True)]
+
+
+def test_old_list_format_is_upgraded():
+    doc = "<ul><li data-id='a'>Haseeb: animation</li><li data-id='b' class='done'>Two <b>bold</b></li><li> </li><li>Three"
+    items, changed = todo.parse(doc)
+    assert changed  # rewritten once as a table
+    assert [(i["for"], i["title"], i["done"]) for i in items] == [
+        ("Haseeb", "animation", False), ("", "Two bold", True), ("", "Three", False)]
+    assert items[0]["id"] == "a"
+    again, changed2 = todo.parse(todo.render(items))
+    assert again == items and not changed2
 
 
 def test_duplicate_ids_are_replaced():
-    items, changed = todo.parse('<li data-id="a">x</li><li data-id="a">y</li>')
+    items, changed = todo.parse('<tr data-id="a"><td></td><td>x</td></tr><tr data-id="a"><td></td><td>y</td></tr>')
     assert changed and items[0]["id"] == "a" and items[1]["id"] != "a"
 
 
 def test_empty_or_missing_file_is_empty_list():
     assert todo.parse(None) == ([], False)
     assert todo.parse("") == ([], False)
+    assert todo.parse(todo.render([])) == ([], False)
 
 
 def test_add_update_remove():
-    items = todo.add([], "  buy   shoes ")
-    assert items[0]["text"] == "buy shoes" and items[0]["done"] is False
+    items = todo.add([], "  buy   shoes ", "size 9", "haseeb")
+    assert (items[0]["title"], items[0]["description"], items[0]["for"], items[0]["done"]) == (
+        "buy shoes", "size 9", "Haseeb", False)
     iid = items[0]["id"]
-    items = todo.update(items, iid, done=True, text="buy dance shoes")
-    assert items[0] == {"id": iid, "text": "buy dance shoes", "done": True}
+    items = todo.update(items, iid, done=True, title="buy dance shoes", for_="KC")
+    assert items[0] == _t(iid, "KC", "buy dance shoes", "size 9", True)
+    items = todo.update(items, iid, description="")
+    assert items[0]["description"] == "" and items[0]["title"] == "buy dance shoes"
     assert todo.update(items, "nope", done=True) is None
     assert todo.remove(items, "nope") is None
     assert todo.remove(items, iid) == []
     with pytest.raises(ValueError):
         todo.add([], "   ")
-    assert len(todo.add([], "x" * 2000)[0]["text"]) == todo.MAX_TEXT
+    with pytest.raises(ValueError):
+        todo.update(items, iid, title=" ")
+    assert len(todo.add([], "x" * 2000)[0]["title"]) == todo.MAX_TEXT
 
 
 # ── API ──────────────────────────────────────────────────────────────────────
@@ -66,26 +93,31 @@ def test_admin_can_add_tick_and_delete(app, users, bucket):  # noqa: F811
     c = app.test_client()
     login(c, users["admin"])
     assert c.get("/api/admin/todo").get_json() == {"items": []}
-    r = c.post("/api/admin/todo", json={"text": "Record demo"})
+    r = c.post("/api/admin/todo", json={"title": "Record demo", "description": "60 s clip", "for": "KC"})
     assert r.status_code == 200
-    iid = r.get_json()["items"][0]["id"]
+    item = r.get_json()["items"][0]
+    assert (item["title"], item["description"], item["for"], item["text"]) == ("Record demo", "60 s clip", "KC", "Record demo")
+    iid = item["id"]
     r = c.patch(f"/api/admin/todo/{iid}", json={"done": True})
     assert r.get_json()["items"][0]["done"] is True
     stored = (bucket / todo.BLOB_NAME).read_text(encoding="utf-8")
-    assert "Record demo" in stored and 'class="done"' in stored
+    assert "Record demo" in stored and "60 s clip" in stored and 'class="done"' in stored
+    # The earlier request shape still works
+    assert c.post("/api/admin/todo", json={"text": "old client"}).get_json()["items"][1]["title"] == "old client"
+    c.delete(f"/api/admin/todo/{c.get('/api/admin/todo').get_json()['items'][1]['id']}")
     assert c.delete(f"/api/admin/todo/{iid}").get_json() == {"items": []}
     assert c.delete(f"/api/admin/todo/{iid}").status_code == 404
-    assert c.post("/api/admin/todo", json={"text": " "}).status_code == 400
+    assert c.post("/api/admin/todo", json={"title": " "}).status_code == 400
 
 
 def test_hand_edit_in_bucket_shows_up(app, users, bucket):  # noqa: F811
     f = bucket / todo.BLOB_NAME
     f.parent.mkdir(parents=True)
-    f.write_text("<ul><li>Edited in GCS</li></ul>", encoding="utf-8")
+    f.write_text("<table><tr><td>KC</td><td>Edited in GCS</td><td>by hand</td></tr></table>", encoding="utf-8")
     c = app.test_client()
     login(c, users["admin"])
     items = c.get("/api/admin/todo").get_json()["items"]
-    assert [i["text"] for i in items] == ["Edited in GCS"]
+    assert [(i["for"], i["title"], i["description"]) for i in items] == [("KC", "Edited in GCS", "by hand")]
     assert items[0]["id"] in f.read_text(encoding="utf-8")  # ids written back, stable on reload
     assert c.get("/api/admin/todo").get_json()["items"] == items
 
