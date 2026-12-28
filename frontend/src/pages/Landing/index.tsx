@@ -5,7 +5,8 @@ import { Activity, ArrowRight, Clock, Monitor, Users } from 'lucide-react'
 import { Navigate, Link } from 'react-router-dom'
 import { useSession } from '../../api/auth'
 import { api } from '../../api/client'
-import { Backdrop, FootMark, Reveal, TiltCard } from './effects'
+import { Backdrop, Reveal, TiltCard } from './effects'
+import { OrbitMark } from '../../layout/PasoMark'
 import './landing.css'
 
 type Price = number | string | null
@@ -80,7 +81,7 @@ export default function Landing() {
       <header className="landing__top">
         <Link to="/" className="landing__brand" aria-label="PASO home">
           <span className="landing__brand-mark" aria-hidden="true">
-            <FootMark size={16} strokeWidth={2} />
+            <OrbitMark size={28} />
           </span>
           PASO
         </Link>
@@ -95,7 +96,7 @@ export default function Landing() {
             <span className="landing__logo-ring" />
             <span className="landing__logo-ring landing__logo-ring--outer" />
             <span className="landing__logo-disc">
-              <FootMark size={48} strokeWidth={1.5} className="landing__logo-mark" />
+              <OrbitMark size={72} className="landing__logo-mark" />
             </span>
           </div>
           <h1 className="landing__title">Paso</h1>
