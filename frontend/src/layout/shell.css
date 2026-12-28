@@ -47,14 +47,13 @@
 .sidebar__mark {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   flex-shrink: 0;
-  border-radius: var(--r-md);
-  background: var(--accent);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 700;
+}
+.sidebar__name {
+  font-weight: 300;
+  letter-spacing: 0.3em;
 }
 .sidebar__nav {
   flex: 1;

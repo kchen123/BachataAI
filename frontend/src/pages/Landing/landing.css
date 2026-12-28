@@ -143,9 +143,9 @@
   align-items: center;
   gap: 10px;
   color: var(--text);
-  font-weight: 700;
+  font-weight: 300;
   font-size: var(--fs-md);
-  letter-spacing: 0.12em;
+  letter-spacing: 0.3em;
 }
 .landing__brand:hover {
   text-decoration: none;
@@ -155,9 +155,6 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  border-radius: var(--r-md);
-  background: var(--accent);
-  color: var(--text-on-accent);
 }
 
 /* ── Buttons (links styled as buttons) ──────────────────────────── */
@@ -282,7 +279,6 @@
 }
 .landing__logo-mark {
   animation: landing-pulse 3s ease-in-out infinite;
-  filter: drop-shadow(0 2px 8px var(--glow));
 }
 .landing__logo-ring {
   position: absolute;
